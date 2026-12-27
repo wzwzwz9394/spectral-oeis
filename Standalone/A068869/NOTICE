@@ -1,0 +1,43 @@
+Spectral bounds for three OEIS problems
+Copyright 2026 wzwzwz9394
+https://github.com/wzwzwz9394/spectral-oeis
+
+The original proofs, verification tools and documentation contributed here
+are released under the Apache License, Version 2.0. Each project preserves
+the notices, authorship and licenses for its dependencies.
+
+The OAI sources come from OpenAI's mathematical formalizations, via
+Alex Berish's Brocard–Ramanujan project (Azerite Labs). See each
+OAI/LICENSE, the BerishNOTICE or Brocard NOTICE.txt in the source repositories
+and the individual READMEs for commit pins and details of adaptations.
+A068869 adapts Berish's weighted estimates and finite certificate.
+A247838 adapts the fiber arguments and earlier Left to Solve reductions.
+A373867 adapts cyclic estimates for a different ratio. The audit programs
+adapt Berish's Lean replay code. Original source headers are preserved.
+
+The formal targets in targets/ are unmodified text copies of Left to Solve
+statements under Apache-2.0. See OpenMathAgents-NOTICE.txt. The Lean
+projects repeat the relevant definitions and supply proofs of the targets.
+The A247838 reductions and earlier arguments are credited in
+A247838/A247838/Premise.lean and A247838/A247838/Cases.lean.
+https://github.com/lefttosolve2/open-math-agents/pull/13815
+https://github.com/lefttosolve2/open-math-agents/blob/e968926c1fa1ed38b3777caa08125004b086b9e6/statements/oeis-a247838.lean
+https://github.com/lefttosolve2/open-math-agents/blob/9af837fe45428584006e51719a24d6ce5fa8f8e9/statements/oeis-a373867.lean
+
+OEIS Foundation. Descriptive text and data from the following entries
+retain their CC BY-SA 4.0 terms (https://creativecommons.org/licenses/by-sa/4.0/).
+https://oeis.org/A068869
+https://oeis.org/A247838
+https://oeis.org/A373867
+
+Lean 4.33.1 compatibility port
+Original independent release https://github.com/wzwzwz9394/spectral-oeis/tree/baf53a46c4044cad47e03ee8973f5c599d4b6c92
+The upstream sources and licenses come from that release. The shared OAI tree
+uses the union of all three builds. Selected imports, lemma names, coercions,
+tactic arguments and proofs have been adapted for Lean 4.33.1. The list of
+modified Lean sources and both SHA-256 digests appears in verification/sources.tsv.
+The factorial certificate now generates modular witnesses internally. The
+verification program adapts the dependency inspector for separate checks of three
+theorems and uses the 4.33.1 replay API. Each target is supplied as a text
+fixture only. Credits for the original projects remain in the files and in
+the guides under guides/. Paths in those guides refer to the original release.

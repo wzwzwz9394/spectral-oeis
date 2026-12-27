@@ -1,0 +1,39 @@
+{
+  "case": "A068869",
+  "phase": "audit",
+  "started": "2026-12-28T00:35:34.597+08:00",
+  "initial": {
+    "usedGiB": 30.949112,
+    "level": 1,
+    "availGiB": 22.37,
+    "swapouts": 22078950,
+    "leanCount": 0,
+    "leanRssGiB": 0
+  },
+  "signal": 1798387501.6241434,
+  "input": "Audit.lean",
+  "sha256": "9afd0f5ced82404ecb7b3e3c37f4cf31e10be4d27148f6320e900a22b01a7582",
+  "args": [
+    "-M12000",
+    "Audit.lean"
+  ],
+  "portLeanSha256": "d9686dda9894c2cfa521c11e86ada60f5cf84c15748316b16ce47af4347db485",
+  "guardSha256": "26f268701c97a8d1baa87b8a2aa67c1ee659376f9d16c78091fa2e5cdf8a4cad",
+  "timeout": 1800,
+  "runnerSha256": "67a05b957e4bca5cf47361b03de6fdd792dd53dcf27b8bd4410d956330329690",
+  "ended": "2026-12-28T00:35:49.745+08:00",
+  "seconds": 15.146,
+  "monitorExit": 0,
+  "childExit": 0,
+  "reason": "",
+  "passed": true,
+  "peakGiB": 31.550446,
+  "minAvailGiB": 18.97,
+  "peakLeanRssGiB": 5.18,
+  "errors": 0,
+  "warnings": 0,
+  "output": null,
+  "outputSha256": null,
+  "diagnosticsSha256": "af941ee69dd7233461eab6de70b06fc5648471f014dc4ce4b1eb6f65ae9a5d5c",
+  "traceSha256": "e6a2798f5f8b619f9e8d540d1de4dfc01991dbafe4395b456d470f3ec1e66b0c"
+}

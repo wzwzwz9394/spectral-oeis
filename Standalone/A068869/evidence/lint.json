@@ -1,0 +1,9 @@
+{
+  "file": "proofs/oeis-a068869.lean",
+  "type": "proof",
+  "problem": "oeis-a068869",
+  "ok": false,
+  "errors": [
+    "file larger than 512 KiB"
+  ]
+}

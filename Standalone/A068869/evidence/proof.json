@@ -1,0 +1,41 @@
+{
+  "case": "A068869",
+  "phase": "proof",
+  "started": "2026-12-28T00:22:48.499+08:00",
+  "initial": {
+    "usedGiB": 30.692444,
+    "level": 1,
+    "availGiB": 16.06,
+    "swapouts": 22058674,
+    "leanCount": 0,
+    "leanRssGiB": 0
+  },
+  "signal": 1798387501.6241434,
+  "input": "UnifiedA068869.lean",
+  "sha256": "9e548672bb87975504a57963aeb221d8ffa14a1a9bb0dc689cf055e0a16af6e3",
+  "args": [
+    "-M12000",
+    "-o",
+    "UnifiedA068869.olean",
+    "UnifiedA068869.lean"
+  ],
+  "portLeanSha256": "d9686dda9894c2cfa521c11e86ada60f5cf84c15748316b16ce47af4347db485",
+  "guardSha256": "26f268701c97a8d1baa87b8a2aa67c1ee659376f9d16c78091fa2e5cdf8a4cad",
+  "timeout": 1800,
+  "runnerSha256": "67a05b957e4bca5cf47361b03de6fdd792dd53dcf27b8bd4410d956330329690",
+  "ended": "2026-12-28T00:35:28.293+08:00",
+  "seconds": 759.778,
+  "monitorExit": 0,
+  "childExit": 0,
+  "reason": "",
+  "passed": true,
+  "peakGiB": 43.77623,
+  "minAvailGiB": 10.0,
+  "peakLeanRssGiB": 11.1,
+  "errors": 0,
+  "warnings": 5,
+  "output": "UnifiedA068869.olean",
+  "outputSha256": "93b33f98a590ff96d36ed0db2d311e3c4b223867258676028a3cb418cac36dbb",
+  "diagnosticsSha256": "fe00a6cac6a8c4a0292f95068996dc4394b77170f56c0063da075f6d5f462295",
+  "traceSha256": "5f0c3f1cb87131e19ca75b8fd2bbef73cef8d118e415b36c7c38261377f7f193"
+}
