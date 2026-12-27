@@ -1,0 +1,14 @@
+UnifiedA247838.lean:17790:5: warning: Ambiguous namespace `ac`: it is interpreted as `_root_.OAI.ah.aQ.Internal.ac` because this `open` occurs inside `namespace OAI.ah.aQ.Internal.an`, while `_root_.OAI.ah.aQ.ac` is silently not opened. Specify the namespace unambiguously, e.g. `_root_.OAI.ah.aQ.Internal.ac`. The warning can sometimes also be addressed by moving the `open` outside of the surrounding `namespace`.
+
+Note: This linter can be disabled with `set_option linter.ambiguousOpen false`
+UnifiedA247838.lean:17880:5: warning: Ambiguous namespace `ai`: it is interpreted as `_root_.OAI.ah.aQ.Internal.ai` because this `open` occurs inside `namespace OAI.ah.aQ.Internal.Ctx`, while `_root_.OAI.ah.aQ.ai` is silently not opened. Specify the namespace unambiguously, e.g. `_root_.OAI.ah.aQ.Internal.ai`. The warning can sometimes also be addressed by moving the `open` outside of the surrounding `namespace`.
+
+Note: This linter can be disabled with `set_option linter.ambiguousOpen false`
+UnifiedA247838.lean:17937:5: warning: Ambiguous namespace `an`: it is interpreted as `_root_.OAI.ah.aQ.Internal.an` because this `open` occurs inside `namespace OAI.ah.aQ.Internal`, while `_root_.OAI.ah.aQ.an` is silently not opened. Specify the namespace unambiguously, e.g. `_root_.OAI.ah.aQ.Internal.an`. The warning can sometimes also be addressed by moving the `open` outside of the surrounding `namespace`.
+
+Note: This linter can be disabled with `set_option linter.ambiguousOpen false`
+UnifiedA247838.lean:47644:7: warning: exponent 1000 exceeds the threshold 256, exponentiation operation was not evaluated, use `set_option exponentiation.threshold <num>` to set a new threshold
+UnifiedA247838.lean:102661:5: warning: Ambiguous namespace `e9`: it is interpreted as `_root_.OAI.ah.Degree.e9` because this `open` occurs inside `namespace OAI.ah.Degree`, while `_root_.OAI.ah.e9` is silently not opened. Specify the namespace unambiguously, e.g. `_root_.OAI.ah.Degree.e9`. The warning can sometimes also be addressed by moving the `open` outside of the surrounding `namespace`.
+
+Note: This linter can be disabled with `set_option linter.ambiguousOpen false`
+UnifiedA247838.lean:108266:31: warning: exponent 515 exceeds the threshold 256, exponentiation operation was not evaluated, use `set_option exponentiation.threshold <num>` to set a new threshold
