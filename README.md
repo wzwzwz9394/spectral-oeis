@@ -1,5 +1,11 @@
 # Spectral bounds for three OEIS problems
 
+[Lean 4.33.1 port and reproduction guide](PORT.md) · [Source](Spectral433/) · [Kernel replay](Spectral433/verification/Replay.log) · [v1.1.0 release](https://github.com/wzwzwz9394/spectral-oeis/releases/tag/v1.1.0)
+
+The three projects below retain the original 4.34.1 proofs. The [4.33.1 project](Spectral433/) puts the common library in one place and checks each target separately. Both versions are independent builds. Platform review is tracked in [open-math-agents #385667](https://github.com/lefttosolve2/open-math-agents/issues/385667).
+
+## Original Lean 4.34.1 projects
+
 **Lean 4.34.1 · [A068869](https://oeis.org/A068869) · [A247838](https://oeis.org/A247838) · [A373867](https://oeis.org/A373867)**
 
 How far is a factorial from the next square? When can applying the sum-of-divisors function twice yield a prime? Which sums of two interchanged powers are themselves perfect powers?

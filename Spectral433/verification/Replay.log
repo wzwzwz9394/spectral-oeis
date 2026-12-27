@@ -1,0 +1,15 @@
+Checking OMA.S_oeis_a068869.main
+Axioms [Quot.sound, Classical.choice, propext]
+Visited 119098 declarations and 3821641 references, no unsafe or partial constants
+Replay graph contains 119098 declarations
+Kernel replay passed OMA.S_oeis_a068869.main
+Checking OMA.S_oeis_a247838.main
+Axioms [Quot.sound, Classical.choice, propext]
+Visited 120973 declarations and 3923219 references, no unsafe or partial constants
+Replay graph contains 120973 declarations
+Kernel replay passed OMA.S_oeis_a247838.main
+Checking OMA.S_oeis_a373867.main
+Axioms [Quot.sound, Classical.choice, propext]
+Visited 119009 declarations and 3814805 references, no unsafe or partial constants
+Replay graph contains 119009 declarations
+Kernel replay passed OMA.S_oeis_a373867.main

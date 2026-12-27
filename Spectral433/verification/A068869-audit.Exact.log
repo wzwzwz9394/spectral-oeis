@@ -1,0 +1,7 @@
+main : ∀ (n : ℕ), 1 ≤ n → S_oeis_a068869.a n ≠ n ^ 2
+'OAI.NumberTheory.Beal.Spectral.inequality' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Brocard.FiberCalc.signed_of_global' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ShiftFactorial.signed_comparison' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ShiftFactorial.split' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ShiftSieve.finite_no_square' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OMA.S_oeis_a068869.main' depends on axioms: [propext, Classical.choice, Quot.sound]

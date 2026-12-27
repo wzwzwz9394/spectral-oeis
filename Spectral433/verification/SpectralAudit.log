@@ -1,0 +1,7 @@
+Checked 9 locked package revisions, 806 modules, 193 modified.
+Source keys, ancestor keys, output digests and final compile logs validated.
+Final successful per-module times sum to 2175.11 seconds, not a single-file timing.
+Imports and output counts {'Mathlib': 527, 'build_outputs': 3224, 'OAI': 1705, 'meta_partial': 3}
+Only Mathlib and OAI imported. Three private partial helper functions belong to an upstream proof-generating tactic only.
+No prohibited placeholder or trust primitive found. No unsafe or partial dependency in the spectral root.
+Both merged-source hashes and lint results match. Constant comparisons 2^489 < 41^120 and 2^815 < 41^240 pass.

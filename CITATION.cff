@@ -5,10 +5,10 @@ type: software
 authors:
   - name: "wzwzwz9394"
     website: "https://github.com/wzwzwz9394"
-version: "1.0.0"
+version: "1.1.0"
 date-released: "2026-12-27"
 repository-code: "https://github.com/wzwzwz9394/spectral-oeis"
-url: "https://github.com/wzwzwz9394/spectral-oeis/releases/tag/v1.0.0"
+url: "https://github.com/wzwzwz9394/spectral-oeis/releases/tag/v1.1.0"
 license: Apache-2.0
 keywords:
   - Lean

@@ -1,0 +1,4 @@
+OMA.S_oeis_a373867.main : ∀ (x y : ℕ),
+  1 < x → x < y → (OMA.S_oeis_a373867.IsPerfectPower (x ^ y + y ^ x) ↔ x = 2 ∧ y = 4 ∨ x = 2 ∧ y = 6)
+'OAI.NumberTheory.Beal.Spectral.inequality' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OMA.S_oeis_a373867.main' depends on axioms: [propext, Classical.choice, Quot.sound]

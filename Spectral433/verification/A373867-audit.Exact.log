@@ -1,0 +1,7 @@
+main : ∀ (x y : ℕ), 1 < x → x < y → (IsPerfectPower (x ^ y + y ^ x) ↔ x = 2 ∧ y = 4 ∨ x = 2 ∧ y = 6)
+'OAI.NumberTheory.Beal.Spectral.inequality' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Leyland.pair_at_prime' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Leyland.height_nat' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Leyland.Verify.rejects_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Leyland.Verify.all_rows' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OMA.S_oeis_a373867.main' depends on axioms: [propext, Classical.choice, Quot.sound]

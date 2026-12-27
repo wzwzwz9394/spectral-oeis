@@ -1,0 +1,3950 @@
+import OMAStatements.S_oeis_a247838
+import Mathlib
+import OAI.NumberTheory.Beal.Cyclic.Shape
+import OAI.NumberTheory.Beal.Cyclic.Score
+import OAI.NumberTheory.Beal.Cyclic.PrimeSum
+import OAI.NumberTheory.Beal.Jets.Peel
+import OAI.NumberTheory.Beal.Jets.Cast
+import OAI.NumberTheory.Beal.Numerics.Exp
+import OAI.NumberTheory.Beal.Cyclic.Bridge
+import OAI.NumberTheory.Beal.Cyclic.LocalEstimate
+import OAI.NumberTheory.Beal.SpectralBound.Inequality
+/- Diagnostic build of the client code with bundled OAI module imports. -/
+section File0
+namespace Hex247838
+open QuadraticAlgebra
+abbrev E := QuadraticAlgebra ℤ (-1) 1
+def omegaE : E := ⟨0,1⟩
+def Hit (p q : ℕ) (w : E) : Prop := (w.re : ZMod q) = p * (w.im : ZMod q)
+lemma small_sqrt {q : ℕ} (h : q.Prime) : q.sqrt^2 < q := by
+  have hl := Nat.sqrt_le q
+  rw [← pow_two] at hl
+  apply lt_of_le_of_ne hl
+  intro he
+  rw [pow_two] at he
+  have hd : q.sqrt ∣ q := ⟨_,he.symm⟩
+  have := (h.eq_one_or_self_of_dvd _ hd).resolve_right (Nat.sqrt_lt_self h.one_lt).ne
+  rw [this,one_mul] at he
+  exact h.ne_one he.symm
+lemma never_two (x y : ℤ) : (x*x+x*y+y*y : ℤ) % 4 ≠ 2 := by
+  have hc : ∀ i j : Fin 4, (i.val*i.val+i.val*j.val+j.val*j.val)%4 ≠ 2 := by decide
+  have h := hc ⟨(x%4).toNat,by omega⟩ ⟨(y%4).toNat,by omega⟩
+  dsimp only at h
+  have h' : (↑(x%4).toNat*↑(x%4).toNat + ↑(x%4).toNat*↑(y%4).toNat +
+      ↑(y%4).toNat*↑(y%4).toNat : ℤ)%4 ≠ 2 := by exact_mod_cast h
+  rw [Int.toNat_of_nonneg (by omega), Int.toNat_of_nonneg (by omega)] at h'
+  simpa only [Int.add_emod,Int.mul_emod,Int.emod_emod] using h'
+lemma norm_hit {p q : ℕ} (hp : (p : ZMod q)^2+p+1=0) (w : E) :
+    (w.norm : ZMod q) =
+    ((w.re : ZMod q) - p*w.im)*((w.re : ZMod q) + (p+1)*w.im) := by
+  rw [norm_def]
+  push_cast
+  linear_combination (w.im : ZMod q)^2 * hp
+lemma small_vector {p q : ℕ} (hq : q.Prime) (ho : Odd q)
+    (hp : (p : ZMod q)^2+p+1=0) : ∃ w : E, Hit p q w ∧ w.norm = q := by
+  let : NeZero q := ⟨hq.ne_zero⟩
+  let m := q.sqrt
+  let f : Fin (m+1) × Fin (m+1) → ZMod q := fun t ↦ t.1.val - p*t.2.val
+  have hc : Fintype.card (ZMod q) < Fintype.card (Fin (m+1) × Fin (m+1)) := by
+    simpa [Fintype.card_prod,ZMod.card,m] using Nat.lt_succ_sqrt q
+  obtain ⟨a,b,hab,hf⟩ := Fintype.exists_ne_map_eq_of_card_lt f hc
+  let x : ℤ := (a.1.val:ℤ)-b.1.val
+  let y : ℤ := (a.2.val:ℤ)-b.2.val
+  let w : E := ⟨x,y⟩
+  have hh : Hit p q w := by
+    unfold Hit
+    change (x : ZMod q) = p*(y : ZMod q)
+    unfold x y
+    push_cast
+    unfold f at hf
+    linear_combination hf
+  have hd : (q:ℤ) ∣ w.norm := by
+    rw [← ZMod.intCast_zmod_eq_zero_iff_dvd,norm_hit hp,show (w.re:ZMod q)=_ from hh]
+    ring
+  have hnorm : w.norm = x*x+x*y+y*y := by simp [w,norm_def]
+  have hne : x ≠ 0 ∨ y ≠ 0 := by
+    by_contra! h
+    unfold x y at h
+    exact hab (Prod.ext (Fin.ext (by omega)) (Fin.ext (by omega)))
+  have hpos : 0 < w.norm := by
+    rw [hnorm]
+    rcases hne with h|h
+    · nlinarith only [sq_pos_of_ne_zero h,sq_nonneg (x+y),sq_nonneg y]
+    · nlinarith only [sq_pos_of_ne_zero h,sq_nonneg (x+y),sq_nonneg x]
+  have hx : x^2 ≤ (m:ℤ)^2 := by
+    have h1 : 0 ≤ (m:ℤ) - x := by unfold x; omega
+    have h2 : 0 ≤ (m:ℤ) + x := by unfold x; omega
+    nlinarith only [mul_nonneg h1 h2]
+  have hy : y^2 ≤ (m:ℤ)^2 := by
+    have h1 : 0 ≤ (m:ℤ) - y := by unfold y; omega
+    have h2 : 0 ≤ (m:ℤ) + y := by unfold y; omega
+    nlinarith only [mul_nonneg h1 h2]
+  have hm : (m:ℤ)^2 < (q:ℤ) := by exact_mod_cast small_sqrt hq
+  have hlim : w.norm < 3*q := by
+    rw [hnorm]
+    nlinarith only [hx,hy,hm,sq_nonneg (x-y)]
+  obtain ⟨k,hk⟩ := hd
+  have hq' : 0 < (q:ℤ) := by exact_mod_cast hq.pos
+  have hk0 : 0 < k := by
+    by_contra! h
+    exact not_le_of_gt hpos (hk.trans_le (mul_nonpos_of_nonneg_of_nonpos hq'.le h))
+  have hk3 : k < 3 := by
+    by_contra! h
+    nlinarith only [mul_le_mul_of_nonneg_left h hq'.le,hk,hlim]
+  refine ⟨w,hh,?_⟩
+  have h2 := never_two x y
+  rw [← hnorm,hk] at h2
+  rw [hk]
+  have hodd := Nat.odd_iff.mp ho
+  rcases (by omega : k=1 ∨ k=2) with rfl|rfl <;> omega
+lemma divide {p q : ℕ} (hq : q.Prime) (hp : (p : ZMod q)^2+p+1=0)
+    {a z : E} (ha : Hit p q a) (hn : a.norm = q) (hz : Hit p q z) : a ∣ z := by
+  have h1 : (q:ℤ) ∣ (a.re+a.im)*z.re + a.im*z.im := by
+    rw [← ZMod.intCast_zmod_eq_zero_iff_dvd]
+    push_cast
+    unfold Hit at ha hz
+    rw [ha,hz]
+    linear_combination (a.im:ZMod q)*z.im*hp
+  have h2 : (q:ℤ) ∣ a.re*z.im - a.im*z.re := by
+    rw [← ZMod.intCast_zmod_eq_zero_iff_dvd]
+    push_cast
+    unfold Hit at ha hz
+    rw [ha,hz]
+    ring
+  obtain ⟨m,hm⟩ := h1
+  obtain ⟨n,hn'⟩ := h2
+  have hq0 : (q:ℤ) ≠ 0 := by exact_mod_cast hq.ne_zero
+  simp [norm_def] at hn
+  refine ⟨⟨m,n⟩,?_⟩
+  ext
+  · simp
+    apply mul_left_cancel₀ hq0
+    linear_combination a.re*hm - a.im*hn' - z.re*hn
+  · simp
+    apply mul_left_cancel₀ hq0
+    linear_combination a.im*hm + (a.re + a.im)*hn' - z.im*hn
+lemma conjugate_eval {p q : ℕ} (hp : (p : ZMod q)^2+p+1=0) (z w : E) :
+    ((z*w).re:ZMod q)+(p+1)*(z*w).im =
+      ((z.re : ZMod q)+(p+1)*z.im)*((w.re : ZMod q)+(p+1)*w.im) := by
+  simp
+  linear_combination -(z.im:ZMod q)*w.im*hp
+def target (p : ℕ) : E := ⟨p,1⟩
+lemma also_hit {p q : ℕ} (hq : q.Prime) (hql : 3 < q) (hp : (p : ZMod q)^2+p+1=0)
+    {z : E} (hz : z ∣ target p) (hd : (q:ℤ) ∣ z.norm) : Hit p q z := by
+  let : Fact q.Prime := ⟨hq⟩
+  rw [← ZMod.intCast_zmod_eq_zero_iff_dvd,norm_hit hp,mul_eq_zero] at hd
+  rcases hd with h|h
+  · exact sub_eq_zero.mp h
+  obtain ⟨u,hu⟩ := hz
+  have h' := conjugate_eval hp z u
+  rw [← hu,h,zero_mul] at h'
+  simp [target] at h'
+  have hc : (3:ZMod q) = 0 := by
+    linear_combination 4*hp - (2*(p:ZMod q)+1)*h'
+  have hq3 : q ∣ 3 := (ZMod.natCast_eq_zero_iff _ _).mp (by simpa using hc)
+  have := Nat.le_of_dvd (by decide : 0 < 3) hq3
+  omega
+lemma split_all {p q : ℕ} (hq : q.Prime) (hql : 3 < q) (hp : (p : ZMod q)^2+p+1=0)
+    {a : E} (ha : Hit p q a) (hn : a.norm = q) {b : ℕ} {z : E} (hz : z ∣ target p)
+    (hd : z.norm = (q:ℤ)^b) : ∃ u : E, u.norm = 1 ∧ z = a^b * u := by
+  induction b generalizing z with
+  | zero => exact ⟨z,by simpa using hd, by simp⟩
+  | succ b ih =>
+    have hd' := also_hit hq hql hp hz (hd.symm ▸ dvd_pow_self _ (Nat.succ_ne_zero b))
+    obtain ⟨w,hw⟩ := divide hq hp ha hn hd'
+    have hw' : w.norm = (q:ℤ)^b := by
+      rw [hw,map_mul,hn,pow_succ'] at hd
+      exact mul_left_cancel₀ (by exact_mod_cast hq.ne_zero) hd
+    have hw'' : w ∣ target p := dvd_trans (by rw [hw]; exact dvd_mul_left w a) hz
+    obtain ⟨u,hu,he⟩ := ih hw'' hw'
+    exact ⟨u,hu,by rw [hw,he,pow_succ',mul_assoc]⟩
+end Hex247838
+end File0
+
+section File1
+namespace OMA.OeisA008848H1
+open ArithmeticFunction Finset BigOperators
+noncomputable def eval (p u v : ℕ) : ℝ :=
+  (u : ℝ) * Real.sqrt (p : ℝ) + (v : ℝ) * Real.sqrt ((p - 1 : ℕ) : ℝ)
+lemma eval_injective {p : ℕ} (hp : p.Prime) {u₁ v₁ u₂ v₂ : ℕ}
+    (heq : eval p u₁ v₁ = eval p u₂ v₂) : u₁ = u₂ ∧ v₁ = v₂ := by
+  have : Fact p.Prime := ⟨hp⟩
+  have hp2 : 2 ≤ p := hp.two_le
+  have hsq : ((u₁ : ℤ) - (u₂ : ℤ)) ^ 2 * (p : ℤ) = ((v₂ : ℤ) - (v₁ : ℤ)) ^ 2 * ((p - 1 : ℕ) : ℤ) := by
+    have hreal : (((u₁ : ℤ) - (u₂ : ℤ)) : ℝ) * Real.sqrt (p : ℝ) =
+        (((v₂ : ℤ) - (v₁ : ℤ)) : ℝ) * Real.sqrt ((p - 1 : ℕ) : ℝ) := by
+      unfold eval at heq
+      push_cast
+      linarith
+    have hsq_real : ((((u₁ : ℤ) - (u₂ : ℤ)) : ℝ) * Real.sqrt (p : ℝ)) ^ 2 =
+        ((((v₂ : ℤ) - (v₁ : ℤ)) : ℝ) * Real.sqrt ((p - 1 : ℕ) : ℝ)) ^ 2 := by
+      rw [hreal]
+    rw [mul_pow, mul_pow, Real.sq_sqrt (Nat.cast_nonneg p), Real.sq_sqrt (Nat.cast_nonneg (p - 1))] at hsq_real
+    exact_mod_cast hsq_real
+  have hnat : ((u₁ : ℤ) - (u₂ : ℤ)).natAbs ^ 2 * p = ((v₂ : ℤ) - (v₁ : ℤ)).natAbs ^ 2 * (p - 1) := by
+    have h1 : (((((u₁ : ℤ) - (u₂ : ℤ)).natAbs ^ 2 * p : ℕ) : ℤ)) =
+        (((((v₂ : ℤ) - (v₁ : ℤ)).natAbs ^ 2 * (p - 1) : ℕ) : ℤ)) := by
+      push_cast
+      rw [sq_abs, sq_abs]
+      exact hsq
+    exact_mod_cast h1
+  set a := ((u₁ : ℤ) - (u₂ : ℤ)).natAbs with ha_def
+  set b := ((v₂ : ℤ) - (v₁ : ℤ)).natAbs with hb_def
+  have ha0 : a = 0 := by
+    by_contra hne
+    have hpos : 0 < a ^ 2 * p := Nat.mul_pos (pow_pos (Nat.pos_of_ne_zero hne) 2) hp.pos
+    have hbne : b ≠ 0 := by
+      intro hb0
+      rw [hb0] at hnat
+      simp at hnat
+      omega
+    have hcop : ¬ p ∣ (p - 1) := by
+      intro hdvd
+      have hle : p ≤ p - 1 := Nat.le_of_dvd (by omega) hdvd
+      omega
+    have hval1 : padicValNat p (a ^ 2 * p) = 2 * padicValNat p a + 1 := by
+      rw [padicValNat.mul (pow_ne_zero 2 hne) hp.ne_zero, sq, padicValNat.mul hne hne, padicValNat.self hp.one_lt]
+      omega
+    have hval2 : padicValNat p (b ^ 2 * (p - 1)) = 2 * padicValNat p b := by
+      rw [padicValNat.mul (pow_ne_zero 2 hbne) (by omega), sq, padicValNat.mul hbne hbne,
+        padicValNat.eq_zero_of_not_dvd hcop, add_zero]
+      omega
+    rw [hnat] at hval1
+    omega
+  have hb0 : b = 0 := by
+    rw [ha0] at hnat
+    simp at hnat
+    rcases hnat with h | h
+    · exact h
+    · omega
+  have hu : (u₁ : ℤ) - (u₂ : ℤ) = 0 := Int.natAbs_eq_zero.mp ha0
+  have hv : (v₂ : ℤ) - (v₁ : ℤ) = 0 := Int.natAbs_eq_zero.mp hb0
+  exact ⟨by omega, by omega⟩
+def recUV (p : ℕ) : ℕ → ℕ × ℕ
+  | 0 => (1, 1)
+  | h + 1 =>
+    let (u, v) := recUV p h
+    ((2 * p - 1) * u + 2 * (p - 1) * v, 2 * p * u + (2 * p - 1) * v)
+lemma eval_recUV {p : ℕ} (hp : 1 ≤ p) (h : ℕ) :
+    eval p (recUV p h).1 (recUV p h).2 =
+      (Real.sqrt (p : ℝ) + Real.sqrt ((p - 1 : ℕ) : ℝ)) ^ (2 * h + 1) := by
+  induction h with
+  | zero =>
+    simp [recUV, eval]
+  | succ h ih =>
+    have hpow : (Real.sqrt (p : ℝ) + Real.sqrt ((p - 1 : ℕ) : ℝ)) ^ (2 * (h + 1) + 1) =
+        (Real.sqrt (p : ℝ) + Real.sqrt ((p - 1 : ℕ) : ℝ)) ^ (2 * h + 1) *
+          (Real.sqrt (p : ℝ) + Real.sqrt ((p - 1 : ℕ) : ℝ)) ^ 2 := by
+      rw [show 2 * (h + 1) + 1 = (2 * h + 1) + 2 by omega, pow_add]
+    rw [hpow, ← ih]
+    simp only [recUV, eval]
+    have hsp : Real.sqrt (p : ℝ) ^ 2 = (p : ℝ) := Real.sq_sqrt (Nat.cast_nonneg p)
+    have hsp1 : Real.sqrt ((p - 1 : ℕ) : ℝ) ^ 2 = ((p - 1 : ℕ) : ℝ) :=
+      Real.sq_sqrt (Nat.cast_nonneg (p - 1))
+    have hcast1 : ((2 * p - 1 : ℕ) : ℝ) = (p : ℝ) + ((p - 1 : ℕ) : ℝ) := by
+      have : 2 * p - 1 = p + (p - 1) := by omega
+      rw [this]; push_cast; ring
+    push_cast
+    rw [hcast1]
+    set sp := Real.sqrt (p : ℝ)
+    set sp1 := Real.sqrt ((p - 1 : ℕ) : ℝ)
+    rw [← hsp, ← hsp1]
+    ring
+def oddU (p a b h : ℕ) : ℕ :=
+  ∑ r ∈ Finset.range (h + 1),
+    (2 * h + 1).choose (2 * r + 1) * a ^ (2 * r + 1) * b ^ (2 * (h - r)) * p ^ r * (p - 1) ^ (h - r)
+def oddV (p a b h : ℕ) : ℕ :=
+  ∑ r ∈ Finset.range (h + 1),
+    (2 * h + 1).choose (2 * r) * a ^ (2 * r) * b ^ (2 * (h - r) + 1) * p ^ r * (p - 1) ^ (h - r)
+lemma eval_oddUV (p a b h : ℕ) :
+    eval p (oddU p a b h) (oddV p a b h) =
+      ((a : ℝ) * Real.sqrt (p : ℝ) + (b : ℝ) * Real.sqrt ((p - 1 : ℕ) : ℝ)) ^ (2 * h + 1) := by
+  rw [add_pow]
+  have hsp : Real.sqrt (p : ℝ) ^ 2 = (p : ℝ) := Real.sq_sqrt (Nat.cast_nonneg p)
+  have hsp1 : Real.sqrt ((p - 1 : ℕ) : ℝ) ^ 2 = ((p - 1 : ℕ) : ℝ) :=
+    Real.sq_sqrt (Nat.cast_nonneg (p - 1))
+  have hsplit : ∀ f : ℕ → ℝ,
+      ∑ k ∈ Finset.range (2 * h + 2), f k =
+        (∑ r ∈ Finset.range (h + 1), f (2 * r + 1)) +
+        (∑ r ∈ Finset.range (h + 1), f (2 * r)) := by
+    intro f
+    induction h with
+    | zero =>
+      simp [Finset.sum_range_succ]; ring
+    | succ h ih =>
+      rw [show 2 * (h + 1) + 2 = (2 * h + 2) + 2 by omega,
+        Finset.sum_range_succ, Finset.sum_range_succ, ih,
+        Finset.sum_range_succ (n := h + 1), Finset.sum_range_succ (n := h + 1)]
+      have h1 : 2 * h + 2 = 2 * (h + 1) := by omega
+      have h2 : 2 * h + 2 + 1 = 2 * (h + 1) + 1 := by omega
+      rw [h1, h2]
+      ring
+  rw [show 2 * h + 1 + 1 = 2 * h + 2 by omega, hsplit]
+  unfold eval oddU oddV
+  push_cast
+  rw [Finset.sum_mul, Finset.sum_mul]
+  congr 1
+  · refine Finset.sum_congr rfl fun r hr => ?_
+    have hrle : r ≤ h := Nat.lt_succ_iff.mp (Finset.mem_range.mp hr)
+    have hsub : 2 * h - 2 * r = 2 * (h - r) := by omega
+    rw [hsub, mul_pow, mul_pow, pow_succ (Real.sqrt (p : ℝ)),
+      pow_mul (Real.sqrt (p : ℝ)) 2 r, hsp,
+      pow_mul (Real.sqrt ((p - 1 : ℕ) : ℝ)) 2 (h - r), hsp1]
+    ring
+  · refine Finset.sum_congr rfl fun r hr => ?_
+    have hrle : r ≤ h := Nat.lt_succ_iff.mp (Finset.mem_range.mp hr)
+    have hsub : 2 * h + 1 - 2 * r = 2 * (h - r) + 1 := by omega
+    rw [hsub, mul_pow, mul_pow,
+      pow_mul (Real.sqrt (p : ℝ)) 2 r, hsp,
+      pow_succ (Real.sqrt ((p - 1 : ℕ) : ℝ)),
+      pow_mul (Real.sqrt ((p - 1 : ℕ) : ℝ)) 2 (h - r), hsp1]
+    ring
+lemma recUV_eq_oddUV {p : ℕ} (hp : p.Prime) (h : ℕ) :
+    (recUV p h).1 = oddU p 1 1 h ∧ (recUV p h).2 = oddV p 1 1 h := by
+  apply eval_injective hp
+  rw [eval_recUV hp.one_lt.le, eval_oddUV]
+  simp
+lemma oddU_dvd_self (p a b h : ℕ) : a ∣ oddU p a b h := by
+  unfold oddU
+  refine Finset.dvd_sum fun r _ => ?_
+  have hd : a ∣ a ^ (2 * r + 1) := by
+    rw [pow_succ]; exact dvd_mul_left a _
+  exact dvd_mul_of_dvd_left (dvd_mul_of_dvd_left (dvd_mul_of_dvd_left (dvd_mul_of_dvd_right hd _) _) _) _
+lemma oddU_dvd_of_dvd {p : ℕ} (hp : p.Prime) {h₁ h₂ : ℕ} :
+    oddU p 1 1 h₁ ∣ oddU p 1 1 (2 * h₁ * h₂ + h₁ + h₂) := by
+  have heq : oddU p 1 1 (2 * h₁ * h₂ + h₁ + h₂) =
+      oddU p (oddU p 1 1 h₁) (oddV p 1 1 h₁) h₂ := by
+    refine (eval_injective hp (v₁ := oddV p 1 1 (2 * h₁ * h₂ + h₁ + h₂))
+      (v₂ := oddV p (oddU p 1 1 h₁) (oddV p 1 1 h₁) h₂) ?_).1
+    rw [eval_oddUV, eval_oddUV]
+    change _ = (eval p (oddU p 1 1 h₁) (oddV p 1 1 h₁)) ^ (2 * h₂ + 1)
+    rw [eval_oddUV]
+    simp only [Nat.cast_one, one_mul, ← pow_mul]
+    congr 1
+    ring
+  rw [heq]
+  exact oddU_dvd_self p _ _ _
+lemma pell_param {p : ℕ} (hp : 3 ≤ p) :
+    ∀ u y : ℕ, 0 < u → 0 < y → p * u ^ 2 = (p - 1) * y ^ 2 + 1 →
+      ∃ h : ℕ, u = (recUV p h).1 ∧ y = (recUV p h).2 := by
+  intro u
+  induction u using Nat.strong_induction_on with
+  | h u ih =>
+    intro y hu hy hpell
+    by_cases hu1 : u = 1
+    · subst hu1
+      have hy1 : y = 1 := by
+        simp only [one_pow, mul_one] at hpell
+        have h1 : (p - 1) * y ^ 2 = (p - 1) * 1 := by omega
+        have h2 : y ^ 2 = 1 := Nat.eq_of_mul_eq_mul_left (by omega : 0 < p - 1) h1
+        nlinarith
+      exact ⟨0, rfl, hy1⟩
+    · have hu2 : 2 ≤ u := by omega
+      have hy_gt_u : u < y := by
+        by_contra! hle
+        have : (p - 1) * y ^ 2 ≤ (p - 1) * u ^ 2 := Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hle 2)
+        have h1 : p * u ^ 2 = (p - 1) * u ^ 2 + u ^ 2 := by
+          have : p = (p - 1) + 1 := by omega
+          nlinarith
+        nlinarith
+      set d : ℕ := y - u with hd_def
+      have hd_pos : 0 < d := by omega
+      have hy_eq : y = u + d := by omega
+      have hu_mul : (u : ℤ) * ((u : ℤ) - 2 * ((p - 1 : ℕ) : ℤ) * (d : ℤ)) =
+          1 + ((p - 1 : ℕ) : ℤ) * (d : ℤ) ^ 2 := by
+        have hp_int : (p : ℤ) * (u : ℤ) ^ 2 = ((p - 1 : ℕ) : ℤ) * ((u : ℤ) + (d : ℤ)) ^ 2 + 1 := by
+          have : p * u ^ 2 = (p - 1) * (u + d) ^ 2 + 1 := by rw [← hy_eq]; exact hpell
+          exact_mod_cast this
+        have hp_sub : (p : ℤ) = ((p - 1 : ℕ) : ℤ) + 1 := by omega
+        nlinarith
+      have hu'_pos_int : 0 < (u : ℤ) - 2 * ((p - 1 : ℕ) : ℤ) * (d : ℤ) := by
+        nlinarith [sq_nonneg (d : ℤ)]
+      have h2pd_lt_u : 2 * (p - 1) * d < u := by
+        have hcast : ((2 * (p - 1) * d : ℕ) : ℤ) < (u : ℤ) := by push_cast; linarith
+        exact_mod_cast hcast
+      set u' : ℕ := u - 2 * (p - 1) * d with hu'_def
+      have hu'_pos : 0 < u' := by omega
+      have hu'_lt_u : u' < u := by
+        have : 0 < 2 * (p - 1) * d := Nat.mul_pos (Nat.mul_pos (by omega) (by omega)) hd_pos
+        omega
+      have hu'_lt_d : u' < d := by
+        have h1 : (u : ℤ) * (u' : ℤ) = 1 + ((p - 1 : ℕ) : ℤ) * (d : ℤ) ^ 2 := by
+          have hu'_cast : (u' : ℤ) = (u : ℤ) - 2 * ((p - 1 : ℕ) : ℤ) * (d : ℤ) := by
+            dsimp [u']; rw [Nat.cast_sub h2pd_lt_u.le]; push_cast; ring
+          rw [hu'_cast]; exact hu_mul
+        have h2 : (1 : ℤ) + ((p - 1 : ℕ) : ℤ) * (d : ℤ) ^ 2 < 2 * ((p - 1 : ℕ) : ℤ) * (d : ℤ) ^ 2 := by
+          have hp2 : (2 : ℤ) ≤ ((p - 1 : ℕ) : ℤ) := by omega
+          have hd1 : (1 : ℤ) ≤ (d : ℤ) ^ 2 := by nlinarith
+          nlinarith
+        have h3 : 2 * ((p - 1 : ℕ) : ℤ) * (d : ℤ) ^ 2 < (u : ℤ) * (d : ℤ) := by
+          have h2' : 2 * ((p - 1 : ℕ) : ℤ) * (d : ℤ) < (u : ℤ) := by omega
+          nlinarith
+        have h4 : (u : ℤ) * (u' : ℤ) < (u : ℤ) * (d : ℤ) := by linarith
+        nlinarith
+      set y' : ℕ := d - u' with hy'_def
+      have hy'_pos : 0 < y' := by omega
+      have hd_eq : d = u' + y' := by omega
+      have hu_rec : u = (2 * p - 1) * u' + 2 * (p - 1) * y' := by
+        have h1 : u = u' + 2 * (p - 1) * d := by omega
+        have h2 : 2 * p - 1 = 1 + 2 * (p - 1) := by omega
+        calc u = u' + 2 * (p - 1) * (u' + y') := by rw [h1, hd_eq]
+          _ = (1 + 2 * (p - 1)) * u' + 2 * (p - 1) * y' := by ring
+          _ = (2 * p - 1) * u' + 2 * (p - 1) * y' := by rw [← h2]
+      have hy_rec : y = 2 * p * u' + (2 * p - 1) * y' := by
+        have h2p : 2 * p = (2 * p - 1) + 1 := by omega
+        have h2p1 : 2 * p - 1 = 2 * (p - 1) + 1 := by omega
+        calc y = ((2 * p - 1) * u' + 2 * (p - 1) * y') + (u' + y') := by rw [hy_eq, hu_rec, hd_eq]
+          _ = ((2 * p - 1) + 1) * u' + (2 * (p - 1) + 1) * y' := by ring
+          _ = 2 * p * u' + (2 * p - 1) * y' := by rw [← h2p, ← h2p1]
+      have hpell' : p * u' ^ 2 = (p - 1) * y' ^ 2 + 1 := by
+        have h1 : (p : ℤ) * (u : ℤ) ^ 2 = ((p - 1 : ℕ) : ℤ) * (y : ℤ) ^ 2 + 1 := by exact_mod_cast hpell
+        have hu_z : (u : ℤ) = (2 * (p : ℤ) - 1) * (u' : ℤ) + 2 * ((p - 1 : ℕ) : ℤ) * (y' : ℤ) := by
+          have h2p : ((2 * p - 1 : ℕ) : ℤ) = 2 * (p : ℤ) - 1 := by omega
+          have := congrArg (Nat.cast (R := ℤ)) hu_rec
+          push_cast at this
+          rw [h2p] at this
+          exact this
+        have hy_z : (y : ℤ) = 2 * (p : ℤ) * (u' : ℤ) + (2 * (p : ℤ) - 1) * (y' : ℤ) := by
+          have h2p : ((2 * p - 1 : ℕ) : ℤ) = 2 * (p : ℤ) - 1 := by omega
+          have := congrArg (Nat.cast (R := ℤ)) hy_rec
+          push_cast at this
+          rw [h2p] at this
+          exact this
+        have hp_sub : ((p - 1 : ℕ) : ℤ) = (p : ℤ) - 1 := by omega
+        have hident : (p : ℤ) * (u : ℤ) ^ 2 - ((p - 1 : ℕ) : ℤ) * (y : ℤ) ^ 2 =
+            (p : ℤ) * (u' : ℤ) ^ 2 - ((p - 1 : ℕ) : ℤ) * (y' : ℤ) ^ 2 := by
+          rw [hu_z, hy_z, hp_sub]; ring
+        have hres : (p : ℤ) * (u' : ℤ) ^ 2 = ((p - 1 : ℕ) : ℤ) * (y' : ℤ) ^ 2 + 1 := by linarith
+        exact_mod_cast hres
+      obtain ⟨h, hu', hy'⟩ := ih u' hu'_lt_u y' hu'_pos hy'_pos hpell'
+      exact ⟨h + 1, by rw [hu_rec, hu', hy']; rfl, by rw [hy_rec, hu', hy']; rfl⟩
+lemma oddU_mod_p (p h : ℕ) :
+    oddU p 1 1 h ≡ (2 * h + 1) * (p - 1) ^ h [MOD p] := by
+  unfold oddU
+  rw [Finset.sum_range_succ']
+  simp only [one_pow, mul_one, pow_zero, Nat.sub_zero, mul_zero, zero_add, Nat.choose_one_right]
+  have hdvd : p ∣ ∑ r ∈ Finset.range h,
+      (2 * h + 1).choose (2 * (r + 1) + 1) * p ^ (r + 1) * (p - 1) ^ (h - (r + 1)) := by
+    refine Finset.dvd_sum fun r _ => ?_
+    have hp1 : p ∣ p ^ (r + 1) := by rw [pow_succ]; exact dvd_mul_left p _
+    exact dvd_mul_of_dvd_left (dvd_mul_of_dvd_right hp1 _) _
+  obtain ⟨k, hk⟩ := hdvd
+  rw [hk]
+  exact Nat.ModEq.add_left_cancel' 0 (by simp [Nat.ModEq, Nat.add_mod])
+lemma prime_dvd_oddU_iff {p : ℕ} (hp : p.Prime) (h : ℕ) :
+    p ∣ oddU p 1 1 h ↔ p ∣ (2 * h + 1) := by
+  have hmod := oddU_mod_p p h
+  rw [Nat.ModEq.dvd_iff hmod dvd_rfl, hp.dvd_mul]
+  have hcop : ¬ p ∣ (p - 1) ^ h := by
+    intro hd
+    have hp2 := hp.two_le
+    have h1 : p ∣ p - 1 := hp.dvd_of_dvd_pow hd
+    have hle : p ≤ p - 1 := Nat.le_of_dvd (by omega) h1
+    omega
+  simp [hcop]
+lemma oddU_ge_first_term (p h : ℕ) :
+    (2 * h + 1) * (p - 1) ^ h ≤ oddU p 1 1 h := by
+  unfold oddU
+  have h0 : 0 ∈ Finset.range (h + 1) := Finset.mem_range.mpr (Nat.succ_pos h)
+  have hle := Finset.single_le_sum (f := fun r =>
+    (2 * h + 1).choose (2 * r + 1) * 1 ^ (2 * r + 1) * 1 ^ (2 * (h - r)) * p ^ r * (p - 1) ^ (h - r))
+    (fun _ _ => Nat.zero_le _) h0
+  simpa [Nat.choose_one_right] using hle
+lemma not_prime_sq_dvd_oddU_p {p : ℕ} (hp : p.Prime) (hp5 : 5 ≤ p) :
+    ¬ p ^ 2 ∣ oddU p 1 1 ((p - 1) / 2) := by
+  have hodd : p % 2 = 1 := hp.eq_two_or_odd.resolve_left (by omega)
+  set h := (p - 1) / 2 with hh_def
+  have h2h : 2 * h + 1 = p := by omega
+  have hh2 : 2 ≤ h := by omega
+  unfold oddU
+  rw [show h + 1 = (h - 1) + 2 by omega, Finset.sum_range_succ', Finset.sum_range_succ']
+  simp only [one_pow, mul_one, pow_zero, Nat.sub_zero, h2h]
+  have hdvd1 : p ^ 2 ∣ p.choose 3 * p * (p - 1) ^ (h - 1) := by
+    have hc : p ∣ p.choose 3 := hp.dvd_choose_self (by omega) (by omega)
+    obtain ⟨c, hc⟩ := hc
+    rw [hc, sq]
+    exact ⟨c * (p - 1) ^ (h - 1), by ring⟩
+  have hdvd_tail : p ^ 2 ∣ ∑ r ∈ Finset.range (h - 1),
+      p.choose (2 * (r + 1 + 1) + 1) * p ^ (r + 1 + 1) * (p - 1) ^ (h - (r + 1 + 1)) := by
+    refine Finset.dvd_sum fun r _ => ?_
+    have hp2 : p ^ 2 ∣ p ^ (r + 1 + 1) := by
+      rw [show r + 1 + 1 = r + 2 by omega, pow_add]; exact dvd_mul_left _ _
+    exact dvd_mul_of_dvd_left (dvd_mul_of_dvd_right hp2 _) _
+  intro hdiv
+  have hsum_dvd : p ^ 2 ∣ p * (p - 1) ^ h := by
+    have h1 := dvd_add hdvd_tail hdvd1
+    have h2 : (∑ r ∈ Finset.range (h - 1),
+        p.choose (2 * (r + 1 + 1) + 1) * p ^ (r + 1 + 1) * (p - 1) ^ (h - (r + 1 + 1))) +
+        p.choose 3 * p * (p - 1) ^ (h - 1) + p * (p - 1) ^ h =
+        ((∑ r ∈ Finset.range (h - 1),
+          p.choose (2 * (r + 1 + 1) + 1) * p ^ (r + 1 + 1) * (p - 1) ^ (h - (r + 1 + 1))) +
+          p.choose 3 * p * (p - 1) ^ (h - 1)) + p * (p - 1) ^ h := by ring
+    exact (Nat.dvd_add_right h1).mp (by simpa [add_assoc] using hdiv)
+  have hcop : ¬ p ∣ (p - 1) ^ h := by
+    intro hd
+    have hle : p ≤ p - 1 := Nat.le_of_dvd (by omega) (hp.dvd_of_dvd_pow hd)
+    omega
+  rw [sq] at hsum_dvd
+  exact hcop ((mul_dvd_mul_iff_left hp.ne_zero).mp hsum_dvd)
+theorem pell_classification {p k : ℕ} (hp : p.Prime) (hkpos : 0 < k)
+    (hx : IsSquare (p ^ k)) (hsigma' : IsSquare (sigma 1 (p ^ k))) : p ^ k = 81 := by
+  obtain ⟨s, hs⟩ := hx
+  obtain ⟨y, hy⟩ := hsigma'
+  have hk_even : Even k := by
+    have : Fact p.Prime := ⟨hp⟩
+    have hs0 : s ≠ 0 := by intro h0; rw [h0, mul_zero] at hs; exact pow_ne_zero k hp.ne_zero hs
+    have hval := congrArg (padicValNat p) hs
+    rw [padicValNat.prime_pow, padicValNat.mul hs0 hs0] at hval
+    exact ⟨padicValNat p s, by omega⟩
+  obtain ⟨j, hj⟩ := hk_even
+  have hjpos : 1 ≤ j := by omega
+  have h2j : k = 2 * j := by omega
+  subst h2j
+  have hsigma : sigma 1 (p ^ (2 * j)) = ∑ i ∈ Finset.range (2 * j + 1), p ^ i := by
+    rw [sigma_one_apply_prime_pow hp]
+  have hgeom_all : ∀ n, (p - 1) * (∑ i ∈ Finset.range n, p ^ i) + 1 = p ^ n := by
+    intro n
+    induction n with
+    | zero => simp
+    | succ n ih =>
+      rw [Finset.sum_range_succ, mul_add, pow_succ]
+      have hp1 : p = (p - 1) + 1 := by have := hp.two_le; omega
+      calc (p - 1) * (∑ i ∈ Finset.range n, p ^ i) + (p - 1) * p ^ n + 1
+          = ((p - 1) * (∑ i ∈ Finset.range n, p ^ i) + 1) + (p - 1) * p ^ n := by ring
+        _ = p ^ n + (p - 1) * p ^ n := by rw [ih]
+        _ = p ^ n * ((p - 1) + 1) := by ring
+        _ = p ^ n * p := by rw [← hp1]
+  have hgeom : (p - 1) * (∑ i ∈ Finset.range (2 * j + 1), p ^ i) + 1 = p ^ (2 * j + 1) :=
+    hgeom_all (2 * j + 1)
+  have hpell : p * (p ^ j) ^ 2 = (p - 1) * y ^ 2 + 1 := by
+    have hy2 : sigma 1 (p ^ (2 * j)) = y ^ 2 := by rw [hy, sq]
+    rw [hsigma] at hy2
+    rw [← hy2, ← pow_mul, mul_comm j 2, ← pow_succ']
+    exact hgeom.symm
+  have hp3 : 3 ≤ p := by
+    by_contra! hlt
+    have hp2 : p = 2 := by have := hp.two_le; omega
+    subst hp2
+    have h2 : 2 * (2 ^ j) ^ 2 = y ^ 2 + 1 := by simpa using hpell
+    have h4 : 4 ∣ 2 * (2 ^ j) ^ 2 := by
+      have : 2 ∣ 2 ^ j := dvd_pow_self 2 (by omega)
+      obtain ⟨t, ht⟩ := this
+      rw [ht]; exact ⟨2 * t ^ 2, by ring⟩
+    have hmod : y ^ 2 % 4 = 3 := by omega
+    have hsq4 : y ^ 2 % 4 = 0 ∨ y ^ 2 % 4 = 1 := by
+      rcases Nat.mod_two_eq_zero_or_one y with h0 | h1
+      · left; have : y = 2 * (y / 2) := by omega
+        rw [this]; ring_nf; omega
+      · right; have : y = 2 * (y / 2) + 1 := by omega
+        rw [this]; ring_nf; omega
+    omega
+  have hypos : 0 < y := by
+    by_contra! hy0
+    have hyz : y = 0 := by omega
+    rw [hyz] at hpell
+    have : 2 ≤ p * (p ^ j) ^ 2 := by nlinarith [Nat.one_le_pow j p hp.pos]
+    omega
+  obtain ⟨h, hu_eq, _⟩ := pell_param hp3 (p ^ j) y (pow_pos hp.pos j) hypos hpell
+  rw [(recUV_eq_oddUV hp h).1] at hu_eq
+  have hp_dvd_m : p ∣ 2 * h + 1 := by
+    rw [← prime_dvd_oddU_iff hp h, ← hu_eq]
+    exact dvd_pow_self p (by omega)
+  by_cases hp5 : 5 ≤ p
+  · have hodd_p : p % 2 = 1 := hp.eq_two_or_odd.resolve_left (by omega)
+    obtain ⟨q, hq⟩ := hp_dvd_m
+    have hq_odd : q % 2 = 1 := by
+      by_contra hq0
+      have : 2 ∣ q := by omega
+      have : 2 ∣ 2 * h + 1 := by rw [hq]; exact dvd_mul_of_dvd_right this p
+      omega
+    set h₁ := (p - 1) / 2
+    set h₂ := (q - 1) / 2
+    have hm_eq : h = 2 * h₁ * h₂ + h₁ + h₂ := by
+      have : 2 * h₁ + 1 = p := by omega
+      have : 2 * h₂ + 1 = q := by omega
+      nlinarith
+    have hdvd_Up : oddU p 1 1 h₁ ∣ p ^ j := by
+      rw [hu_eq, hm_eq]
+      exact oddU_dvd_of_dvd hp
+    obtain ⟨a, _, ha_eq⟩ := (Nat.dvd_prime_pow hp).mp hdvd_Up
+    have ha_le1 : a ≤ 1 := by
+      by_contra! ha2
+      have hp2_dvd : p ^ 2 ∣ oddU p 1 1 h₁ := by
+        rw [ha_eq]; exact Nat.pow_dvd_pow p ha2
+      exact not_prime_sq_dvd_oddU_p hp hp5 hp2_dvd
+    have hUp_le_p : oddU p 1 1 h₁ ≤ p := by
+      rw [ha_eq]
+      rcases Nat.le_one_iff_eq_zero_or_eq_one.mp ha_le1 with rfl | rfl
+      · simp; omega
+      · simp
+    have hUp_gt_p : p < oddU p 1 1 h₁ := by
+      have hge := oddU_ge_first_term p h₁
+      have h2h1 : 2 * h₁ + 1 = p := by omega
+      rw [h2h1] at hge
+      have hh1_ne : h₁ ≠ 0 := by dsimp [h₁]; omega
+      have hpow : 1 < (p - 1) ^ h₁ := one_lt_pow₀ (by omega : 1 < p - 1) hh1_ne
+      nlinarith only [hge, hpow, hp5]
+    omega
+  · have hp4 : p ≠ 4 := fun h4 => by subst h4; exact absurd hp (by decide)
+    have hp_eq3 : p = 3 := by omega
+    subst hp_eq3
+    have hnot9 : ¬ 9 ∣ 2 * h + 1 := by
+      intro h9
+      obtain ⟨q, hq⟩ := h9
+      have hq_odd : q % 2 = 1 := by
+        by_contra hq0
+        have : 2 ∣ q := by omega
+        have : 2 ∣ 2 * h + 1 := by rw [hq]; exact dvd_mul_of_dvd_right this 9
+        omega
+      set h₂ := (q - 1) / 2
+      have hm_eq : h = 2 * 4 * h₂ + 4 + h₂ := by omega
+      have hdvd9 : oddU 3 1 1 4 ∣ 3 ^ j := by
+        rw [hu_eq, hm_eq]; exact oddU_dvd_of_dvd (by decide)
+      have hU9 : oddU 3 1 1 4 = 8721 := by
+        rw [← (recUV_eq_oddUV (by decide : Nat.Prime 3) 4).1]; rfl
+      rw [hU9] at hdvd9
+      have h17 : 17 ∣ 3 ^ j := dvd_trans ⟨513, by norm_num⟩ hdvd9
+      have h17_3 : 17 ∣ 3 := (by decide : Nat.Prime 17).dvd_of_dvd_pow h17
+      omega
+    obtain ⟨s, hs_eq⟩ := hp_dvd_m
+    have hs_odd : s % 2 = 1 := by
+      by_contra hs0
+      have : 2 ∣ s := by omega
+      have : 2 ∣ 2 * h + 1 := by rw [hs_eq]; exact dvd_mul_of_dvd_right this 3
+      omega
+    have hnot3s : ¬ 3 ∣ s := by
+      intro h3s
+      obtain ⟨t, ht⟩ := h3s
+      exact hnot9 ⟨t, by linarith⟩
+    set h₂ := (s - 1) / 2
+    have hm_eq : h = 2 * h₂ * 1 + h₂ + 1 := by omega
+    have hdvd_Us : oddU 3 1 1 h₂ ∣ 3 ^ j := by
+      rw [hu_eq, hm_eq]
+      exact oddU_dvd_of_dvd (by decide)
+    have hnot3_Us : ¬ 3 ∣ oddU 3 1 1 h₂ := by
+      rw [prime_dvd_oddU_iff (by decide)]
+      have : 2 * h₂ + 1 = s := by omega
+      rwa [this]
+    obtain ⟨a, _, ha_eq⟩ := (Nat.dvd_prime_pow (by decide : Nat.Prime 3)).mp hdvd_Us
+    have ha0 : a = 0 := by
+      by_contra ha_ne
+      exact hnot3_Us (by rw [ha_eq]; exact dvd_pow_self 3 ha_ne)
+    have hUs1 : oddU 3 1 1 h₂ = 1 := by rw [ha_eq, ha0]; simp
+    have hh2_0 : h₂ = 0 := by
+      have hge := oddU_ge_first_term 3 h₂
+      rw [hUs1] at hge
+      have hpow : 1 ≤ (3 - 1) ^ h₂ := Nat.one_le_pow h₂ 2 (by omega)
+      nlinarith only [hge, hpow]
+    have hh1 : h = 1 := by omega
+    have hU3 : oddU 3 1 1 1 = 9 := by
+      rw [← (recUV_eq_oddUV (by decide : Nat.Prime 3) 1).1]; rfl
+    rw [hh1, hU3] at hu_eq
+    have hj2 : j = 2 := by
+      have : 3 ^ j = 3 ^ 2 := by omega
+      exact Nat.pow_right_injective (by omega) this
+    rw [hj2]
+    norm_num
+end OMA.OeisA008848H1
+namespace SpectralTargetA247838
+open ArithmeticFunction
+def IsMersennePrime (p : ℕ) : Prop := p.Prime ∧ ∃ q : ℕ, p = 2 ^ q - 1
+open ArithmeticFunction Finset
+lemma A247838_split (x c : ℕ) :
+    ∑ i ∈ range (c + c), x ^ i = (∑ i ∈ range c, x ^ i) * (1 + x ^ c) := by
+  simp [sum_range_add, pow_add, mul_add, sum_mul, mul_comm]
+lemma A247838_two {a b m : ℕ} (h : a * b = 2 ^ m) : ∃ j ≤ m, a = 2 ^ j :=
+  (Nat.dvd_prime_pow Nat.prime_two).1 (Dvd.intro _ h)
+lemma A247838_key {p m j : ℕ} (hp : 1 < p) (h : ∑ i ∈ range (m + 2), p ^ i = 2 ^ j) :
+    m = 0 := by
+  cases j
+  · simp [sum_range_succ'] at h
+    omega
+  have := congrArg (· % 2) h
+  obtain ⟨t, rfl | rfl⟩ := Nat.even_or_odd' p <;> simp [sum_nat_mod, Nat.pow_mod] at this
+  · simp [sum_range_succ'] at this
+  obtain ⟨_ | _ | c, hc⟩ : Even (m + 2) := Nat.even_iff.2 (by omega)
+  · omega
+  · omega
+  rw [hc, A247838_split] at h
+  obtain ⟨a, -, ha⟩ := A247838_two h
+  rw [mul_comm] at h
+  obtain ⟨b, -, hb⟩ := A247838_two h
+  obtain rfl := A247838_key hp ha
+  rcases b with _ | _ | b <;> ring_nf at hb <;> omega
+theorem pow_two_case : ∀ k e : ℕ, 0 < k → sigma 1 k = 2 ^ e →
+    ∃ S : Finset ℕ, (∀ p ∈ S, IsMersennePrime p) ∧ k = ∏ p ∈ S, p := by
+  intro k e hk h
+  have H : ∀ p, p.Prime → p ∣ k → ¬p * p ∣ k ∧ ∃ j, p = 2 ^ j - 1 := by
+    intro p hp hpk
+    obtain ⟨_ | a, m, hm, rfl⟩ := Nat.exists_eq_pow_mul_and_not_dvd hk.ne' p hp.ne_one
+    · simp_all
+    rw [isMultiplicative_sigma.map_mul_of_coprime (hp.coprime_pow_of_not_dvd hm).symm,
+      sigma_one_apply_prime_pow hp] at h
+    obtain ⟨j, -, hj⟩ := A247838_two h
+    obtain rfl := A247838_key hp.one_lt hj
+    simp [sum_range_succ] at hj
+    exact ⟨by simpa [Nat.mul_dvd_mul_iff_left hp.pos] using hm, j, by omega⟩
+  exact ⟨k.primeFactors, fun p hp ↦ let ⟨hp, hpk, _⟩ := Nat.mem_primeFactors.1 hp; ⟨hp, (H p hp hpk).2⟩,
+    (Nat.prod_primeFactors_of_squarefree (Nat.squarefree_iff_prime_squarefree.2 fun p hp hpp ↦
+      (H p hp (dvd_of_mul_left_dvd hpp)).1 hpp)).symm⟩
+lemma sigma_eq_one {m : ℕ} (h : sigma 1 m = 1) : m = 1 := by
+  rcases Nat.lt_or_ge m 2 with hm | hm
+  · interval_cases m
+    · rw [sigma_one_apply] at h
+      simp at h
+    · rfl
+  · exfalso
+    have h1 : 1 ∈ m.properDivisors := Nat.one_mem_properDivisors_iff_one_lt.2 hm
+    rw [sigma_one_apply, Nat.sum_divisors_eq_sum_properDivisors_add_self] at h
+    have := Finset.single_le_sum (f := fun i : ℕ => i) (fun i _ => Nat.zero_le i) h1
+    omega
+lemma prime_pow_of_sigma_prime {n : ℕ} (hs : (sigma 1 n).Prime) :
+    ∃ p e : ℕ, p.Prime ∧ 1 ≤ e ∧ n = p ^ e := by
+  have hn : n ≠ 0 := by
+    rintro rfl
+    rw [sigma_one_apply] at hs
+    simp at hs
+    exact Nat.not_prime_zero hs
+  have hn1 : n ≠ 1 := by
+    rintro rfl
+    rw [sigma_one_apply] at hs
+    simp at hs
+    exact Nat.not_prime_one hs
+  have hp : n.minFac.Prime := Nat.minFac_prime hn1
+  obtain ⟨e, m, hm, hnm⟩ := Nat.exists_eq_pow_mul_and_not_dvd hn n.minFac hp.one_lt.ne'
+  have he : 1 ≤ e := by
+    rcases Nat.eq_zero_or_pos e with h | h
+    · exfalso
+      rw [h, pow_zero, one_mul] at hnm
+      exact hm (hnm ▸ Nat.minFac_dvd n)
+    · exact h
+  have hcop : Nat.Coprime (n.minFac ^ e) m :=
+    Nat.Coprime.pow_left _ ((Nat.Prime.coprime_iff_not_dvd hp).2 hm)
+  rw [hnm, isMultiplicative_sigma.map_mul_of_coprime hcop] at hs
+  rcases Nat.prime_mul_iff.1 hs with ⟨_, h⟩ | ⟨_, h⟩
+  · exact ⟨n.minFac, e, hp, he, by rw [sigma_eq_one h, mul_one] at hnm; exact hnm⟩
+  · exfalso
+    have h1 := sigma_eq_one h
+    have : n.minFac ^ e ≥ n.minFac ^ 1 := Nat.pow_le_pow_right hp.pos he
+    have := hp.two_le
+    rw [pow_one] at *
+    omega
+lemma sigma_two_pow (e : ℕ) : sigma 1 (2 ^ e) + 1 = 2 ^ (e + 1) := by
+  rw [sigma_one_apply_prime_pow Nat.prime_two]
+  induction e with
+  | zero => simp
+  | succ e ih =>
+    rw [Finset.sum_range_succ, add_right_comm, ih]
+    ring
+def repunit (x d : ℕ) : ℕ := ∑ i ∈ range d, x ^ i
+lemma length_lt_repunit {x d : ℕ} (hx : 1 < x) (hd : 1 < d) :
+    d < repunit x d := by
+  have hmem : 1 ∈ range d := mem_range.mpr hd
+  calc
+    d = ∑ i ∈ range d, (1 : ℕ) := by simp
+    _ < repunit x d := by
+      unfold repunit
+      apply sum_lt_sum (fun i _ => Nat.one_le_pow i x hx.le)
+      exact ⟨1, hmem, by simpa⟩
+lemma repunit_pos {x : ℕ} (hx : 1 < x) {d : ℕ} (hd : 0 < d) :
+    0 < repunit x d := by
+  rcases eq_or_lt_of_le (show 1 ≤ d by omega) with he | he
+  · simp [← he, repunit]
+  · exact hd.trans (length_lt_repunit hx he)
+lemma repunit_mul_length {x : ℕ} (hx : 1 < x) (a b : ℕ) :
+    repunit x (a * b) = repunit x a * repunit (x ^ a) b := by
+  have h (y d : ℕ) (hy : 1 ≤ y) : repunit y d * (y - 1) = y ^ d - 1 := by
+    exact geom_sum_mul_of_one_le hy d
+  apply Nat.eq_of_mul_eq_mul_right (show 0 < x - 1 by omega)
+  calc
+    repunit x (a * b) * (x - 1) = x ^ (a * b) - 1 := h x (a * b) hx.le
+    _ = repunit (x ^ a) b * (x ^ a - 1) := by
+      rw [pow_mul, h (x ^ a) b (Nat.one_le_pow a x hx.le)]
+    _ = (repunit x a * repunit (x ^ a) b) * (x - 1) := by
+      rw [← h x a hx.le]
+      ac_rfl
+lemma repunit_dvd {x a d : ℕ} (hx : 1 < x) (h : a ∣ d) :
+    repunit x a ∣ repunit x d := by
+  obtain ⟨b, rfl⟩ := h
+  exact ⟨repunit (x ^ a) b, repunit_mul_length hx a b⟩
+lemma q_dvd_of_repunit_dvd {q x d E : ℕ} (hq : q.Prime) (hx : 1 < x)
+    (hd : 1 < d) (h : repunit x d ∣ q ^ E) :
+    q ∣ repunit x d := by
+  obtain ⟨b, -, hb⟩ := (Nat.dvd_prime_pow hq).mp h
+  have hb0 : b ≠ 0 := by
+    intro he
+    rw [he, pow_zero] at hb
+    have := length_lt_repunit hx hd
+    omega
+  exact hb ▸ dvd_pow_self _ hb0
+lemma repunit_dvd_not_one_mod {q x d E : ℕ} (hq : q.Prime) (ho : Odd q)
+    (hx : 1 < x) (hd : 1 < d) (h : repunit x d ∣ q ^ E) :
+    (x : ZMod q) ≠ 1 := by
+  let : Fact q.Prime := ⟨hq⟩
+  intro h1
+  have hx0 : ¬ q ∣ x := by
+    rw [← ZMod.natCast_eq_zero_iff, h1]
+    exact one_ne_zero
+  have hxsub : q ∣ x - 1 := by
+    rw [← ZMod.natCast_eq_zero_iff, Nat.cast_sub hx.le, h1, Nat.cast_one, sub_self]
+  have hmm := padicValNat.pow_sub_pow ho (y := 1) (x := x) hx hxsub hx0 (n := d) (by omega)
+  rw [one_pow, ← show repunit x d * (x - 1) = x ^ d - 1 from geom_sum_mul_of_one_le hx.le d,
+    padicValNat.mul (repunit_pos hx (by omega)).ne' (by omega)] at hmm
+  have heq : padicValNat q (repunit x d) = padicValNat q d := by omega
+  obtain ⟨b, -, hb⟩ := (Nat.dvd_prime_pow hq).mp h
+  rw [hb, padicValNat.pow, padicValNat_self, mul_one] at heq
+  have hbdiv : q ^ b ∣ d := by
+    rw [heq]
+    exact pow_padicValNat_dvd
+  exact (not_le_of_gt (length_lt_repunit hx hd))
+    (hb ▸ Nat.le_of_dvd (by omega) hbdiv)
+lemma repunit_dvd_pow_order {q x d E : ℕ} (hq : q.Prime) (ho : Odd q)
+    (hx : 1 < x) (hd : 1 < d) (h : repunit x d ∣ q ^ E) :
+    d.Prime ∧ d = orderOf (x : ZMod q) ∧ d ∣ q - 1 := by
+  let : Fact q.Prime := ⟨hq⟩
+  have hf (i : ℕ) : ((repunit x i : ℕ) : ZMod q) = ∑ j ∈ range i, (x : ZMod q) ^ j := by
+    simp [repunit]
+  have hr0 (i : ℕ) (hi : 1 < i) (hid : i ∣ d) : (x : ZMod q) ^ i = 1 := by
+    have hzi := (ZMod.natCast_eq_zero_iff _ _).2
+      (q_dvd_of_repunit_dvd hq hx hi ((repunit_dvd hx hid).trans h))
+    rw [hf] at hzi
+    have hg := geom_sum_mul (x : ZMod q) i
+    rw [hzi, zero_mul] at hg
+    exact sub_eq_zero.mp hg.symm
+  let s := orderOf (x : ZMod q)
+  have hsd : s ∣ d := orderOf_dvd_iff_pow_eq_one.mpr (hr0 d hd dvd_rfl)
+  have hs0 : 0 < s := Nat.pos_of_ne_zero (fun hz => by simp [hz, Nat.ne_of_gt (show 0 < d by omega)] at hsd)
+  have hs1 : 1 < s := by
+    by_contra! hle
+    have hs : s = 1 := by omega
+    exact repunit_dvd_not_one_mod hq ho hx hd h (orderOf_eq_one_iff.mp hs)
+  obtain ⟨b, hb⟩ := hsd
+  have hb1 : b = 1 := by
+    by_contra hne
+    have hb2 : 1 < b := by
+      have hb0 : b ≠ 0 := by
+        intro hz
+        simp [hz] at hb
+        omega
+      omega
+    have hh : repunit (x ^ s) b ∣ q ^ E := by
+      apply dvd_trans _ h
+      rw [hb, repunit_mul_length hx]
+      exact dvd_mul_left _ _
+    have hxx : 1 < x ^ s := one_lt_pow₀ hx hs0.ne'
+    exact repunit_dvd_not_one_mod hq ho hxx hb2 hh (by
+      rw [Nat.cast_pow]
+      exact pow_orderOf_eq_one _)
+  have hds : d = s := by simp [hb1] at hb; exact hb
+  have hp : d.Prime := Nat.prime_def_lt.mpr ⟨by omega, fun r hr hdv => by
+    by_contra hr1
+    have hr2 : 1 < r := by
+      have hr0' : r ≠ 0 := by
+        intro h0
+        subst r
+        simp at hdv
+        omega
+      omega
+    have hsr : s ∣ r := orderOf_dvd_iff_pow_eq_one.mpr (hr0 r hr2 hdv)
+    have := Nat.le_of_dvd (show 0 < r by omega) hsr
+    omega⟩
+  have hne : (x : ZMod q) ≠ 0 := by
+    intro hn
+    have := hr0 d hd dvd_rfl
+    rw [hn, zero_pow (show d ≠ 0 by omega)] at this
+    exact zero_ne_one this
+  refine ⟨hp, hds, ?_⟩
+  rw [hds]
+  apply orderOf_dvd_iff_pow_eq_one.mpr
+  simpa using FiniteField.pow_card_sub_one_eq_one (x : ZMod q) hne
+lemma factor_data {k q e r : ℕ} (hk : 0 < k) (hq : q.Prime) (ho : Odd q)
+    (hs : sigma 1 k = q ^ e) (hr : r ∈ k.primeFactors) :
+    let d := k.factorization r + 1
+    repunit r d ∣ q ^ e ∧ d.Prime ∧ d = orderOf (r : ZMod q) ∧ d ∣ q - 1 := by
+  have hrd : 0 < k.factorization r := Nat.pos_of_ne_zero
+    (Finsupp.mem_support_iff.mp (Nat.support_factorization k ▸ hr))
+  let d := k.factorization r + 1
+  change repunit r d ∣ q ^ e ∧ d.Prime ∧ d = orderOf (r : ZMod q) ∧ d ∣ q - 1
+  have hdv : repunit r d ∣ q ^ e := by
+    rw [← hs, sigma_eq_prod_primeFactors_sum_range_factorization_pow_mul hk.ne']
+    simp only [mul_one]
+    exact dvd_prod_of_mem (fun s => repunit s (k.factorization s + 1)) hr
+  exact ⟨hdv, repunit_dvd_pow_order hq ho (Nat.prime_of_mem_primeFactors hr).one_lt
+    (by dsimp [d]; omega) hdv⟩
+lemma output_length {q e : ℕ} (hq : q.Prime) (he : 2 ≤ e)
+    (h : (sigma 1 (q ^ e)).Prime) :
+    (e+1).Prime ∧ Nat.Coprime (e+1) (q-1) := by
+  rw [sigma_one_apply_prime_pow hq, ← repunit] at h
+  have hgt := length_lt_repunit hq.one_lt (d := e+1) (by omega)
+  have hodd := h.eq_two_or_odd'.resolve_left (by omega)
+  have hdv : repunit q (e+1) ∣ repunit q (e+1) ^ 1 := by simp
+  obtain ⟨hp, -, -⟩ := repunit_dvd_pow_order h hodd hq.one_lt (by omega) hdv
+  refine ⟨hp, hp.coprime_iff_not_dvd.mpr ?_⟩
+  intro hdv
+  let : Fact (e+1).Prime := ⟨hp⟩
+  have h1 : (q : ZMod (e+1)) = 1 := by
+    have h0 := (ZMod.natCast_eq_zero_iff _ _).2 hdv
+    rw [Nat.cast_sub (show 1 ≤ q from hq.one_lt.le), Nat.cast_one, sub_eq_zero] at h0
+    exact h0
+  have hzero : (repunit q (e+1) : ZMod (e+1)) = 0 := by
+    simp [repunit, h1]
+  have hdd := (ZMod.natCast_eq_zero_iff _ _).1 hzero
+  rcases h.eq_one_or_self_of_dvd _ hdd with heq | heq <;> omega
+end SpectralTargetA247838
+end File1
+
+section File2
+namespace SpectralTargetA247838
+open Finset ArithmeticFunction
+lemma repunit_lt_base {x y n : ℕ} (hxy : x < y) (hn : 1 < n) :
+    repunit x n < repunit y n := by
+  apply sum_lt_sum (fun i _ ↦ Nat.pow_le_pow_left hxy.le i)
+  exact ⟨1, mem_range.mpr hn, by simpa⟩
+lemma repunit_mono {x y m n : ℕ} (hxy : x ≤ y) (hmn : m ≤ n) :
+    repunit x m ≤ repunit y n := by
+  unfold repunit
+  calc
+    _ ≤ ∑ i ∈ range m, y ^ i := sum_le_sum (fun i _ ↦ Nat.pow_le_pow_left hxy i)
+    _ ≤ _ := sum_le_sum_of_subset (range_mono hmn)
+lemma repunit_lt_length {x m n : ℕ} (hx : 1 < x) (hmn : m < n) :
+    repunit x m < repunit x n := by
+  apply lt_of_lt_of_le _ (repunit_mono (le_refl x) (show m+1 ≤ n from hmn))
+  simp [repunit, sum_range_succ, pow_pos (show 0 < x by omega)]
+lemma pred_pow_lt {x n : ℕ} (hx : 1 < x) (hn : 1 < n) :
+    x ^ (n - 1) < repunit x n := by
+  obtain ⟨j, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show n ≠ 0 by omega)
+  have h := repunit_pos hx (show 0 < j by omega)
+  rw [repunit, sum_range_succ, Nat.succ_sub_one]
+  exact Nat.lt_add_of_pos_left h
+lemma repunit_identity {x n : ℕ} (hx : 1 < x) :
+    repunit x n * (x - 1) + 1 = x ^ n := by
+  simpa [Nat.sub_add_cancel hx.le, repunit] using geom_sum_mul_add (x-1) n
+lemma repunit_add (p m n : ℕ) :
+    repunit p (m+n) = repunit p m + p^m*repunit p n := by
+  simp [repunit, sum_range_add, pow_add, mul_sum]
+lemma odd_repunit_mod_three {p q n : ℕ} (hn : Odd n)
+    (heq : repunit p n = q) (hq : q % 3 = 2) : n % 6 = 5 := by
+  have hq1 : (q : ZMod 3) ≠ 1 := by
+    intro h
+    have h' := (ZMod.natCast_eq_natCast_iff q 1 3).1 (by simpa using h)
+    unfold Nat.ModEq at h'
+    omega
+  have hpow : (p : ZMod 3)^n = p := by
+    obtain ⟨t, ht⟩ := hn
+    rw [ht]
+    clear ht
+    induction t with
+    | zero => simp
+    | succ t ih =>
+      rw [show 2*(t+1)+1 = (2*t+1)+2 by omega, pow_add, ih]
+      exact (by decide : ∀ a : ZMod 3, a * a ^ 2 = a) p
+  have hg := geom_sum_mul (p : ZMod 3) n
+  rw [hpow] at hg
+  have hcast : (q : ZMod 3) = ∑ i ∈ range n, (p : ZMod 3)^i := by
+    rw [← heq]; simp [repunit]
+  rw [← hcast] at hg
+  have hp : (p : ZMod 3) = 1 := by
+    by_contra hp
+    apply hq1
+    exact mul_right_cancel₀ (sub_ne_zero.mpr hp) (hg.trans (one_mul _).symm)
+  have hqn : q ≡ n [MOD 3] := by
+    apply (ZMod.natCast_eq_natCast_iff q n 3).1
+    simp [hcast, hp]
+  unfold Nat.ModEq at hqn
+  have hn' := Nat.odd_iff.mp hn
+  omega
+lemma cyclotomic_divisor {p n : ℕ} (hp : 1 < p) (hn : n % 6 = 5) :
+    p^2 + 1 - p ∣ repunit (repunit p n) 3 := by
+  let d := p ^ 2 + 1 - p
+  have h0 : (p : ZMod d)^2 + 1 - p = 0 := by
+    have h : p ≤ p^2 + 1 := by nlinarith
+    have h' := ZMod.natCast_self d
+    unfold d at h'
+    rw [Nat.cast_sub h, Nat.cast_add, Nat.cast_one, Nat.cast_pow] at h'
+    exact h'
+  have h3 : (p : ZMod d)^3 = -1 := by
+    linear_combination ((p : ZMod d) + 1) * h0
+  have h6 : (p : ZMod d)^6 = 1 := by
+    rw [show 6 = 3*2 by rfl, pow_mul, h3]; norm_num
+  have hr6 : (repunit p 6 : ZMod d) = 0 := by
+    rw [show 6 = 3*2 by rfl, repunit_mul_length hp]
+    simp [repunit, geom_sum_two, h3]
+  have hr5 : (repunit p 5 : ZMod d) = p - 1 := by
+    rw [show 5 = 3+2 by rfl, repunit_add]
+    push_cast
+    rw [h3]
+    norm_num [repunit, sum_range_succ]
+    linear_combination h0
+  have hcycle (j : ℕ) : (repunit p (6*j+5) : ZMod d) = p - 1 := by
+    induction j with
+    | zero => simpa using hr5
+    | succ j ih =>
+      rw [show 6*(j+1)+5 = 6+(6*j+5) by omega, repunit_add]
+      push_cast
+      rw [hr6, h6, ih, zero_add, one_mul]
+  have hq : (repunit p n : ZMod d) = p - 1 := by
+    convert hcycle (n / 6) using 3
+    omega
+  change d ∣ _
+  rw [← ZMod.natCast_eq_zero_iff]
+  have hr (q : ℕ) : repunit q 3 = 1 + q + q^2 := by
+    simp [repunit, sum_range_succ]
+  rw [hr]
+  push_cast
+  rw [hq]
+  linear_combination h0
+theorem no_three {p q n : ℕ} (hp : 1 < p) (hn : 3 ≤ n) (ho : Odd n)
+    (hq : q.Prime) (heq : repunit p n = q) : ¬ (repunit q 3).Prime := by
+  have hq3 := (show 3 < repunit 2 3 by decide).trans_le
+    (repunit_mono (show 2 ≤ p from hp) hn)
+  rw [heq] at hq3
+  have hbig : q < repunit q 3 := by
+    simp [repunit, sum_range_succ]
+    omega
+  have hq0 : q % 3 ≠ 0 := by
+    intro h
+    rcases hq.eq_one_or_self_of_dvd 3 (Nat.dvd_of_mod_eq_zero h) with h | h <;> omega
+  intro hprime
+  by_cases h : q % 3 = 1
+  · have h1 : (q : ZMod 3) = 1 := by
+      simpa using (ZMod.natCast_eq_natCast_iff q 1 3).2 (show q ≡ 1 [MOD 3] from h)
+    have hd : 3 ∣ repunit q 3 := by
+      rw [← ZMod.natCast_eq_zero_iff]
+      simp [repunit, h1]
+      decide
+    rcases hprime.eq_one_or_self_of_dvd 3 hd with h | h <;> omega
+  have hn' := odd_repunit_mod_three ho heq (show q % 3 = 2 by omega)
+  have hd := cyclotomic_divisor hp hn'
+  rw [heq] at hd
+  have hl : 1 < p^2 + 1 - p := by
+    have h : p < p^2 := by nlinarith
+    omega
+  have hlu : p^2 + 1 - p < repunit p 3 := by
+    simp [repunit, sum_range_succ]
+    omega
+  have hu := hlu.trans_le (repunit_mono (le_refl p) hn)
+  rw [heq] at hu
+  rcases hprime.eq_one_or_self_of_dvd _ hd with h | h <;> omega
+end SpectralTargetA247838
+end File2
+
+section File3
+namespace SpectralTargetA247838
+open Finset ArithmeticFunction
+def Rep (q p n : ℕ) : Prop := p.Prime ∧ n.Prime ∧ 3 ≤ n ∧ repunit p n = q
+def Simple (q e : ℕ) : Prop :=
+  ∀ p n b : ℕ, p.Prime → n.Prime → 3 ≤ n → Odd b → 3 ≤ b → b ≤ e →
+    repunit p n ≠ q ^ b
+lemma even_exception {p q a b : ℕ} (hp : p.Prime) (hq : q.Prime)
+    (ha : 0 < a) (ha' : Even a) (hb : 0 < b) (hb' : Even b)
+    (h : repunit p (a+1) = q^b) : p = 3 ∧ q = 11 ∧ repunit p (a+1) = 121 := by
+  have hs : sigma 1 (p^a) = q^b := (sigma_one_apply_prime_pow hp).trans h
+  have hc := OMA.OeisA008848H1.pell_classification hp ha
+    (by obtain ⟨j,hj⟩ := ha'; exact ⟨p^j, by rw [hj, pow_add]⟩)
+    (by obtain ⟨j,hj⟩ := hb'; exact ⟨q^j, by rw [hs,hj, pow_add]⟩)
+  rw [hc, show sigma 1 81 = 121 by decide +kernel] at hs
+  have hp3 : p ∣ 3^4 := by rw [show (3 : ℕ)^4 = 81 by decide, ← hc]; exact dvd_pow_self _ ha.ne'
+  have hq11 : q ∣ 11^2 := by rw [show (11 : ℕ)^2 = 121 by decide, hs]; exact dvd_pow_self _ hb.ne'
+  exact ⟨(Nat.prime_dvd_prime_iff_eq hp (by decide)).mp (hp.dvd_of_dvd_pow hp3),
+    (Nat.prime_dvd_prime_iff_eq hq (by decide)).mp (hq.dvd_of_dvd_pow hq11),
+    h.trans hs.symm⟩
+lemma no_eleven {p n : ℕ} (hp : 1 < p) (hn : 3 ≤ n) :
+    repunit p n ≠ 11 := by
+  intro h
+  by_cases hn4 : 4 ≤ n
+  · have := (show 11 < repunit 2 4 by decide).trans_le (repunit_mono hp hn4)
+    omega
+  by_cases hp3 : 3 ≤ p
+  · have := (show 11 < repunit 3 3 by decide).trans_le (repunit_mono hp3 hn)
+    omega
+  rw [show p = 2 by omega, show n = 3 by omega] at h
+  exact (show repunit 2 3 ≠ 11 by decide) h
+lemma length_two_factor {p q b : ℕ} (hp : p.Prime) (hq : q.Prime)
+    (ho : Odd q) (hb : 0 < b) (h : repunit p 2 = q^b) :
+    p = 2 ∧ q = 3 ∧ repunit p 2 = 3 := by
+  rw [repunit, geom_sum_two] at h
+  have hp2 : p = 2 := by
+    rcases hp.eq_two_or_odd' with h2 | hodd
+    · exact h2
+    exfalso
+    apply (ho.pow (n := b)).not_two_dvd_nat
+    rw [← h]
+    exact (hodd.add_odd odd_one).two_dvd
+  subst p
+  have hd : q ∣ 3 := by rw [show 3 = 2+1 by rfl, h]; exact dvd_pow_self _ hb.ne'
+  exact ⟨rfl, (Nat.prime_dvd_prime_iff_eq hq (by decide)).mp hd, by decide⟩
+lemma factor_trichotomy {k q e p : ℕ} (hk : 0 < k) (hq : q.Prime) (ho : Odd q)
+    (hs : sigma 1 k = q^e) (hsimple : Simple q e) (hp : p ∈ k.primeFactors) :
+    let n := k.factorization p + 1
+    (p = 2 ∧ q = 3 ∧ repunit p n = 3) ∨
+    (p = 3 ∧ q = 11 ∧ repunit p n = 121) ∨
+    (Rep q p n ∧ q ≠ 3 ∧ q ≠ 11) := by
+  let n := k.factorization p + 1
+  have hpr := Nat.prime_of_mem_primeFactors hp
+  obtain ⟨hd, hn, _, _⟩ := factor_data hk hq ho hs hp
+  change repunit p n ∣ q ^ e at hd
+  change n.Prime at hn
+  obtain ⟨b, hbe, hb⟩ := (Nat.dvd_prime_pow hq).mp hd
+  have hb0 : 0 < b := by
+    by_contra! hb0
+    rw [show b = 0 by omega, pow_zero] at hb
+    have := (hn.one_lt.trans (length_lt_repunit hpr.one_lt hn.one_lt))
+    omega
+  by_cases hn2 : n = 2
+  · left
+    change p = 2 ∧ q = 3 ∧ repunit p n = 3
+    rw [hn2] at hb ⊢
+    exact length_two_factor hpr hq ho hb0 hb
+  have hn3 : 3 ≤ n := by have := hn.two_le; omega
+  rcases Nat.even_or_odd b with he | hodd
+  · right; left
+    have hno := Nat.odd_iff.mp (hn.eq_two_or_odd'.resolve_left hn2)
+    change p = 3 ∧ q = 11 ∧ repunit p (k.factorization p + 1) = 121
+    apply even_exception hpr hq _ _ hb0 he hb
+    · unfold n at hn3; omega
+    · rw [Nat.even_iff]; unfold n at hno; omega
+  right; right
+  have hb1 : b = 1 := by
+    by_contra hb1
+    have := Nat.odd_iff.mp hodd
+    exact hsimple p n b hpr hn hn3 hodd (by omega) hbe hb
+  rw [hb1, pow_one] at hb
+  have hgt := (show 3 < repunit 2 3 by decide).trans_le (repunit_mono hpr.two_le hn3)
+  exact ⟨⟨hpr, hn, hn3, hb⟩, by omega, fun h ↦ no_eleven hpr.one_lt hn3 (hb.trans h)⟩
+lemma sigma_small_support {k q e p c : ℕ} (hk : 0 < k) (hq : q.Prime) (he : 2 ≤ e)
+    (hs : sigma 1 k = q^e)
+    (hall : ∀ r ∈ k.primeFactors, r = p ∧ repunit r (k.factorization r + 1) = c) :
+    q^e = c := by
+  have hgt : 1 < q^e := one_lt_pow₀ hq.one_lt (by omega)
+  have hk2 : 2 ≤ k := by
+    by_contra! h
+    rw [show k = 1 by omega, ArithmeticFunction.sigma_one] at hs
+    omega
+  obtain ⟨r, hr⟩ := Nat.nonempty_primeFactors.mpr hk2
+  have hmem : p ∈ k.primeFactors := (hall r hr).1 ▸ hr
+  have hset : k.primeFactors = {p} := by
+    ext v
+    simp only [mem_singleton]
+    exact ⟨fun hv ↦ (hall v hv).1, fun hv ↦ hv.symm ▸ hmem⟩
+  rw [← hs, sigma_eq_prod_primeFactors_sum_range_factorization_pow_mul hk.ne', hset, prod_singleton]
+  simpa only [mul_one, repunit] using (hall p hmem).2
+theorem representations {k q e : ℕ} (hk : 0 < k) (hq : q.Prime) (ho : Odd q)
+    (he : 2 ≤ e) (hs : sigma 1 k = q^e) (hr : (sigma 1 (q^e)).Prime)
+    (hsimple : Simple q e) :
+    4 ≤ e ∧ k.primeFactors.card = e ∧
+      ∀ p ∈ k.primeFactors, Rep q p (k.factorization p+1) := by
+  have htr := fun p hp ↦ factor_trichotomy (p := p) hk hq ho hs hsimple hp
+  have hq3 : q ≠ 3 := by
+    rintro rfl
+    have hc : 3^e = 3 := by
+      apply sigma_small_support (p := 2) hk hq he hs
+      intro r h
+      rcases htr r h with h1 | h2 | h3
+      · exact ⟨h1.1,h1.2.2⟩
+      · exact False.elim (by have := h2.2.1; omega)
+      · exact False.elim (h3.2.1 rfl)
+    have := Nat.pow_le_pow_right (by decide : 0 < 3) he
+    omega
+  have hq11 : q ≠ 11 := by
+    rintro rfl
+    have hc : 11^e = 121 := by
+      apply sigma_small_support (p := 3) hk hq he hs
+      intro r h
+      rcases htr r h with h1 | h2 | h3
+      · exact False.elim (by have := h1.2.1; omega)
+      · exact ⟨h2.1,h2.2.2⟩
+      · exact False.elim (h3.2.2 rfl)
+    have he2 : e = 2 := Nat.pow_right_injective hq.two_le (by simpa using hc)
+    rw [he2, sigma_one_apply_prime_pow hq] at hr
+    exact (show ¬ (repunit 11 3).Prime by decide) hr
+  have hall : ∀ p ∈ k.primeFactors, Rep q p (k.factorization p+1) := by
+    intro p hp
+    rcases htr p hp with h | h | h
+    · exact False.elim (hq3 h.2.1)
+    · exact False.elim (hq11 h.2.1)
+    · exact h.1
+  have hcard : k.primeFactors.card = e := by
+    apply Nat.pow_right_injective hq.two_le
+    change q ^ k.primeFactors.card = q ^ e
+    rw [← hs, sigma_eq_prod_primeFactors_sum_range_factorization_pow_mul hk.ne']
+    simp only [mul_one]
+    rw [← prod_const]
+    apply prod_congr rfl
+    intro p hp
+    exact (hall p hp).2.2.2.symm
+  refine ⟨?_,hcard,hall⟩
+  have hout := (output_length hq he hr).1
+  have he3 : e ≠ 3 := by
+    intro h
+    rw [h] at hout
+    exact (by decide : ¬(3+1 : ℕ).Prime) hout
+  have he2 : e ≠ 2 := by
+    intro h
+    obtain ⟨p,hp⟩ := card_pos.mp (show 0 < k.primeFactors.card by omega)
+    obtain ⟨hpr, hn, hn3, hrep⟩ := hall p hp
+    rw [h, sigma_one_apply_prime_pow hq] at hr
+    exact no_three hpr.one_lt hn3 (hn.eq_two_or_odd'.resolve_left (by omega)) hq hrep hr
+  omega
+theorem odd_square {k q : ℕ} (hk : 0 < k) (hq : q.Prime) (ho : Odd q)
+    (hs : sigma 1 k = q^2) : ¬ (sigma 1 (q^2)).Prime := by
+  intro hr
+  have hsimp : Simple q 2 := by intro p n b _ _ _ _ hb hb'; omega
+  have := (representations hk hq ho le_rfl hs hr hsimp).1
+  omega
+end SpectralTargetA247838
+end File3
+
+section File4
+namespace SpectralTargetA247838
+def Height : Prop :=
+  ∀ X Y H D u a t b : ℕ, 0 < X → 0 < Y → X.Coprime Y → X ≤ H → Y ≤ H →
+    10^15 ≤ H → u.Prime → t.Prime → 26 ≤ a → 3 ≤ b →
+    X * Y = D * u^a → (t^b ∣ X+Y ∨ (X < Y ∧ t^b ∣ Y-X)) →
+    (t^b)^6 < 10^40 * H^5 * D^15
+def SmallPowers : Prop :=
+  ∀ p n q b : ℕ, p.Prime → n.Prime → 3 ≤ n → q.Prime → Odd b → 3 ≤ b →
+    repunit p n = q^b → 100 ≤ p ∧ 26 ≤ n
+def SmallPairs : Prop :=
+  ∀ x y m n q : ℕ, q.Prime → Rep q x m → Rep q y n → x < y → n < m →
+    5 ≤ n → 50 < m ∧ 10^4 ≤ y
+theorem simple_of_height (hh : Height) (hsmall : SmallPowers) {q e : ℕ}
+    (hq : q.Prime) : Simple q e := by
+  intro p n b hp hn hn3 ho hb _ heq
+  obtain ⟨hp100,hn26⟩ := hsmall p n q b hp hn hn3 hq ho hb heq
+  have hlarge : 10^15 ≤ p^n :=
+    (show (10:ℕ)^15 ≤ 100^26 by decide).trans
+      ((Nat.pow_le_pow_left hp100 _).trans (Nat.pow_le_pow_right hp.pos hn26))
+  have hd : q^b ∣ p^n - 1 := by
+    rw [← heq, ← geom_sum_mul_of_one_le hp.one_lt.le]
+    exact dvd_mul_right _ _
+  have h := hh 1 (p^n) (p^n) 1 p n q b (by decide) (by omega) (by simp)
+    (by omega) le_rfl hlarge hp hq hn26 hb rfl (.inr ⟨by omega,hd⟩)
+  have hpow := pred_pow_lt hp.one_lt (show 1 < n by omega)
+  rw [heq] at hpow
+  have hlow : 10^40 ≤ p^(n-6) :=
+    (show (10:ℕ)^40 ≤ 100^20 by decide).trans
+      ((Nat.pow_le_pow_left hp100 _).trans (Nat.pow_le_pow_right hp.pos (by omega)))
+  apply (not_le_of_gt h)
+  calc
+    _ = 10^40 * (p^n)^5 := by simp
+    _ ≤ p^(n-6) * (p^n)^5 := Nat.mul_le_mul_right _ hlow
+    _ = (p^(n-1))^6 := by rw [← pow_mul, ← pow_mul, ← pow_add]; congr 1; omega
+    _ ≤ _ := Nat.pow_le_pow_left hpow.le _
+lemma reversed_lengths {q x y m n : ℕ} (hx : Rep q x m) (hy : Rep q y n) (hxy : x < y) :
+    n < m := by
+  by_contra! hmn
+  have h := (repunit_lt_base hxy hx.2.1.one_lt).trans_le (repunit_mono (le_refl y) hmn)
+  rw [hx.2.2.2, hy.2.2.2] at h
+  exact lt_irrefl _ h
+lemma pair_coefficients {q x y m n : ℕ} (hx : Rep q x m) (hy : Rep q y n)
+    (hxy : x < y) :
+    ∃ c a d : ℕ, 0 < c ∧ 0 < a ∧ c < y ∧ a < x ∧ d < y ∧
+      c.Coprime (a * y^n) ∧ c + a * y^n = d * x^m := by
+  have hx1 := hx.1.one_lt
+  have hy1 := hy.1.one_lt
+  let g := (x-1).gcd (y-1)
+  let a := (x-1) / g
+  let d := (y-1) / g
+  have hg : 0 < g := Nat.gcd_pos_of_pos_left _ (by omega)
+  have ha : a*g = x-1 := Nat.div_mul_cancel (Nat.gcd_dvd_left _ _)
+  have hd : d*g = y-1 := Nat.div_mul_cancel (Nat.gcd_dvd_right _ _)
+  have ha0 : 0 < a := Nat.pos_of_ne_zero (by intro h; rw [h, zero_mul] at ha; omega)
+  have had : a < d := Nat.lt_of_mul_lt_mul_right (by rw [ha,hd]; omega : a*g < d*g)
+  have hax : a < x := (Nat.div_le_self (x-1) g).trans_lt (by omega)
+  have hdy : d < y := (Nat.div_le_self (y-1) g).trans_lt (by omega)
+  have hcy : d - a < y := by omega
+  refine ⟨d-a,a,d,by omega,ha0,hcy,hax,hdy,?_,?_⟩
+  · apply Nat.Coprime.mul_right
+    · exact (Nat.coprime_sub_self_left had.le).mpr (Nat.coprime_div_gcd_div_gcd hg).symm
+    · apply Nat.Coprime.pow_right
+      apply Nat.Coprime.symm
+      exact hy.1.coprime_iff_not_dvd.mpr (fun h ↦ not_le_of_gt hcy (Nat.le_of_dvd (by omega) h))
+  · have hxm := repunit_identity (n := m) hx1
+    have hyn := repunit_identity (n := n) hy1
+    rw [hx.2.2.2, ← ha] at hxm
+    rw [hy.2.2.2, ← hd] at hyn
+    rw [← hxm, ← hyn]
+    calc
+      _ = (d-a + a) + d * (q * (a * g)) := by ring
+      _ = _ := by rw [Nat.sub_add_cancel had.le]; ring
+lemma pair_size {q x y m n : ℕ} (hx : Rep q x m) (hy : Rep q y n)
+    (hxy : x < y) (hn : 50 < n) (hy4 : 10^4 ≤ y) :
+    10^40 * (x*y)^20 < q ∧ 10^15 ≤ q*(x*y) := by
+  have hr : y^(n-1) < q := by
+    rw [← hy.2.2.2]
+    exact pred_pow_lt hy.1.one_lt hy.2.1.one_lt
+  have h10 : 10^40 ≤ y^10 := (show (10:ℕ)^40 ≤ (10^4)^10 by decide).trans
+    (Nat.pow_le_pow_left hy4 10)
+  have hxy' : x*y ≤ y^2 := by rw [sq]; exact Nat.mul_le_mul_right y hxy.le
+  have hlt : 10^40 * (x*y)^20 < q := calc
+    _ ≤ y^10 * (y^2)^20 := Nat.mul_le_mul h10 (Nat.pow_le_pow_left hxy' _)
+    _ = y^50 := by rw [← pow_mul, ← pow_add]
+    _ ≤ y^(n-1) := Nat.pow_le_pow_right hy.1.pos (by omega)
+    _ < q := hr
+  have hp := Nat.mul_pos hx.1.pos hy.1.pos
+  refine ⟨hlt, ?_⟩
+  calc
+    _ ≤ (10:ℕ)^40 := by decide
+    _ ≤ 10^40 * (x*y)^20 := Nat.le_mul_of_pos_right _ (pow_pos hp _)
+    _ ≤ q := hlt.le
+    _ ≤ _ := Nat.le_mul_of_pos_right _ hp
+lemma no_long_pair (hh : Height) {q x y m n : ℕ} (hq : q.Prime)
+    (hx : Rep q x m) (hy : Rep q y n) (hxy : x < y)
+    (hn : 50 < n) (hy4 : 10^4 ≤ y) : False := by
+  have hm := hx.2.2.1
+  obtain ⟨hsize, hlarge⟩ := pair_size hx hy hxy hn hy4
+  obtain ⟨c,a,d,hc,ha,hcy,hax,hdy,hcop,heq⟩ := pair_coefficients hx hy hxy
+  have hxm := repunit_identity (n := m) hx.1.one_lt
+  rw [hx.2.2.2] at hxm
+  have hx1 := hx.1.one_lt
+  have hq1 := hq.one_lt
+  have hlow : q ≤ x^m :=
+    (Nat.le_mul_of_pos_right q (show 0 < x-1 by omega)).trans (by omega)
+  have hup : x^m ≤ q * x := by
+    rw [← hxm, Nat.mul_sub, mul_one]
+    have := Nat.le_mul_of_pos_right q hx.1.pos
+    omega
+  have hbig : d * x^m ≤ q * (x*y) := calc
+    _ ≤ y * (q*x) := Nat.mul_le_mul hdy.le hup
+    _ = _ := by ring
+  have h1 : c ≤ q*(x*y) := by omega
+  have h2 : a*y^n ≤ q*(x*y) := by omega
+  have h := hh c (a*y^n) (q*(x*y)) (c*a) y n x m hc
+    (Nat.mul_pos ha (pow_pos hy.1.pos _)) hcop h1 h2 hlarge hy.1 hx.1
+    (by omega) hm (by ring) (.inl (heq.symm ▸ dvd_mul_left _ _))
+  have hD : c*a ≤ x*y := by rw [mul_comm]; exact Nat.mul_le_mul hax.le hcy.le
+  apply (not_le_of_gt h)
+  calc
+    _ ≤ 10^40 * (q*(x*y))^5 * (x*y)^15 :=
+      Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hD _)
+    _ = (10^40 * (x*y)^20) * q^5 := by ring
+    _ ≤ q * q^5 := Nat.mul_le_mul_right _ hsize.le
+    _ = q^6 := by ring
+    _ ≤ _ := Nat.pow_le_pow_left hlow _
+end SpectralTargetA247838
+end File4
+
+section File5
+namespace SpectralTargetA247838
+def rf (x n : ℕ) : ℕ := (x^n - 1) / (x-1)
+lemma rf_eq {x : ℕ} (hx : 1 < x) (n : ℕ) : rf x n = repunit x n := by
+  rw [rf, ← geom_sum_mul_of_one_le hx.le, Nat.mul_div_cancel _ (show 0 < x-1 by omega)]
+  rfl
+def belowTrial (q n : ℕ) : ℕ → ℕ → ℕ
+| 0, lo => lo
+| k+1, lo =>
+    let z := lo + 2^k
+    belowTrial q n k (if rf z n < q then z else lo)
+def separated (x m n : ℕ) : Bool :=
+  let q := rf x m
+  let lo := belowTrial q n (if n = 3 then 32 else 18) 2
+  decide (rf lo n < q ∧ q < rf (lo+1) n ∧ 1 < lo)
+lemma separated_sound {x m y n : ℕ} (hx : 1 < x)
+    (hs : separated x m n = true) : repunit x m ≠ repunit y n := by
+  let k := belowTrial (rf x m) n (if n = 3 then 32 else 18) 2
+  change decide (rf k n < rf x m ∧ rf x m < rf (k+1) n ∧ 1 < k) = true at hs
+  obtain ⟨hl, hu, hk⟩ := of_decide_eq_true hs
+  rw [rf_eq hk, rf_eq hx] at hl
+  rw [rf_eq hx, rf_eq (show 1 < k+1 by omega)] at hu
+  rcases le_or_gt y k with hy | hy
+  · exact ne_of_gt ((repunit_mono hy le_rfl).trans_lt hl)
+  · exact ne_of_lt (hu.trans_le (repunit_mono hy le_rfl))
+def mids : List ℕ := [17,19,23,29,31,37,41,43,47,53]
+def lengths : List ℕ := mids ++ [59,61,67,71,73,79,83,89,97,101,103,107,109,113]
+theorem mids_mem {m : ℕ} (hp : m.Prime) (h1 : 17 ≤ m) (h2 : m < 59) :
+    m ∈ mids := by
+  have cert : ∀ i : Fin 59, i.val.Prime → 17 ≤ i.val → i.val ∈ mids := by decide +kernel
+  exact cert ⟨m,h2⟩ hp h1
+theorem lengths_mem {m : ℕ} (hp : m.Prime) (h1 : 17 ≤ m) (h2 : m < 119) :
+    m ∈ lengths := by
+  have cert : ∀ i : Fin 119, i.val.Prime → 17 ≤ i.val → i.val ∈ lengths := by decide +kernel
+  exact cert ⟨m,h2⟩ hp h1
+theorem certTwo : ∀ m ∈ lengths, ∀ n ∈ lengths, 23 ≤ m → n < m →
+    separated 2 m n = true := by decide +kernel
+set_option maxRecDepth 2048 in
+theorem cert23lo : ∀ i : Fin 295, separated (2*i.val+3) 23 17 = true := by decide +kernel
+set_option maxRecDepth 2048 in
+theorem cert23hi : ∀ i : Fin 295, separated (2*i.val+3) 23 19 = true := by decide +kernel
+theorem certOdd : ∀ i : Fin 15, ∀ m ∈ mids, ∀ n ∈ mids, 29 ≤ m → n < m →
+    separated (2*i.val+3) m n = true := by decide +kernel
+theorem cert11 : ∀ i : Fin 58, separated (i.val+2) 11 3 = true := by decide +kernel
+end SpectralTargetA247838
+end File5
+
+section File6
+namespace SpectralTargetA247838
+open Finset
+def cubeFloor (q : ℕ) : ℕ → ℕ → ℕ
+  | 0, lo => lo
+  | k+1, lo =>
+      let z := lo + 2^k
+      cubeFloor q k (if z^3 < q then z else lo)
+def cubeGap (p : ℕ) : Bool :=
+  let q := rf p 5
+  let r := cubeFloor q 14 1
+  decide (r^3 < q ∧ q < (r+1)^3)
+set_option maxRecDepth 2048 in
+theorem certifiedCubes : ∀ i : Fin 510, cubeGap (i.val+2) = true := by decide +kernel
+lemma cube_size {p q : ℕ} (hp : 512 ≤ p) (he : repunit p 5 = q^3) :
+    4*p ≤ q ∧ 30*q ≤ p^2 := by
+  have hq : q^3 = 1+p+p^2+p^3+p^4 := by rw [← he]; simp [repunit,sum_range_succ]
+  obtain ⟨r,hr⟩ : ∃ r, p = r + 512 := ⟨p-512, by omega⟩
+  constructor
+  · apply (Nat.pow_le_pow_iff_left (by decide : (3:ℕ) ≠ 0)).mp
+    calc
+      _ = 64 * p^3 := by ring
+      _ ≤ p * p^3 := Nat.mul_le_mul_right _ (by omega)
+      _ = p^4 := by ring
+      _ ≤ _ := by omega
+  · have h2 : q^3 ≤ 2*p^4 := by
+      have h := repunit_identity (n := 5) (show 1 < p by omega)
+      rw [he] at h
+      apply Nat.le_of_mul_le_mul_right _ (show 0 < p-1 by omega)
+      calc
+        _ ≤ p^5 := by omega
+        _ = p^4 * p := by ring
+        _ ≤ p^4 * (2*(p-1)) := Nat.mul_le_mul_left _ (by omega)
+        _ = _ := by ring
+    apply (Nat.pow_le_pow_iff_left (by decide : (3:ℕ) ≠ 0)).mp
+    rw [mul_pow]
+    calc
+      _ ≤ 30^3 * (2*p^4) := Nat.mul_le_mul_left _ h2
+      _ = 54000*p^4 := by ring
+      _ ≤ p^2 * p^4 := Nat.mul_le_mul_right _
+        ((show (54000:ℕ) ≤ 512^2 by decide).trans (Nat.pow_le_pow_left hp _))
+      _ = _ := by ring
+lemma cube_nontrivial {p q : ℕ} (hp : 512 ≤ p) (he : repunit p 5 = q^3) :
+    (q : ZMod p) ≠ 1 := by
+  obtain ⟨hl,hu⟩ := cube_size hp he
+  intro hone
+  have hd : p ∣ q-1 := by
+    rw [← ZMod.natCast_eq_zero_iff,Nat.cast_sub (by omega),Nat.cast_one,hone,sub_self]
+  obtain ⟨k,hk⟩ := hd
+  have hq : q = p*k+1 := by omega
+  have h3k : 3*k < p := by
+    apply Nat.lt_of_mul_lt_mul_left (a := p)
+    nlinarith [hu]
+  have hq3 : q^3 = 1+p+p^2+p^3+p^4 := by rw [← he]; simp [repunit,sum_range_succ]
+  have hid : 3*k + 3*k^2*p + k^3*p^2 = 1+p+p^2+p^3 := by
+    apply Nat.eq_of_mul_eq_mul_left (by omega : 0 < p)
+    rw [hq] at hq3
+    linarith
+  have hc := congrArg (fun t : ℕ ↦ (t : ZMod p)) hid
+  push_cast at hc
+  simp only [ZMod.natCast_self, zero_pow (by decide : (2:ℕ) ≠ 0),
+    zero_pow (by decide : (3:ℕ) ≠ 0),mul_zero,add_zero] at hc
+  have hmod : 3*k ≡ 1 [MOD p] :=
+    (ZMod.natCast_eq_natCast_iff _ _ _).mp (by push_cast; exact hc)
+  unfold Nat.ModEq at hmod
+  rw [Nat.mod_eq_of_lt h3k,Nat.mod_eq_of_lt (show 1 < p by omega)] at hmod
+  omega
+def a5 (x : ℤ) := 405*x-486
+def b5 (x : ℤ) := 6*x^3+27*x^2+243*x-486
+def c5 (x : ℤ) := 20*x^4+15*x^3-81*x+486
+def witness5 (x z : ℤ) := a5 x*z^2 + b5 x*z - c5 x
+lemma witness_size {x z : ℤ} (hx : 512 ≤ x) (hz : 4*x ≤ z) (hu : 30*z ≤ x^2) :
+    0 < witness5 x z ∧ witness5 x z < x^5 := by
+  obtain ⟨r,hr,he⟩ : ∃ r : ℤ, 0 ≤ r ∧ x = r+512 := ⟨x-512,by omega,by omega⟩
+  have hx0 : 0 < x := by omega
+  have hz0 : 0 < z := by omega
+  have ha : 0 < a5 x := by unfold a5; omega
+  have hb0 : 6*x^3 ≤ b5 x := by
+    unfold b5; nlinarith only [hx,sq_nonneg x]
+  have hb : b5 x ≤ 7*x^3 := by
+    apply sub_nonneg.mp
+    rw [he]; unfold b5; ring_nf; positivity
+  have hc0 : 0 < c5 x := by
+    rw [he]; unfold c5; ring_nf; positivity
+  have hc : c5 x < 24*x^4 := by
+    apply sub_pos.mp
+    rw [he]; unfold c5; ring_nf; positivity
+  unfold witness5
+  constructor
+  · have h : 24*x^4 ≤ b5 x * z := calc
+      _ = (6*x^3) * (4*x) := by ring
+      _ ≤ _ := mul_le_mul hb0 hz (by positivity) ((show 0 ≤ 6*x^3 by positivity).trans hb0)
+    linarith only [h,hc,mul_pos ha (sq_pos_of_pos hz0)]
+  · have h1 : 900*(a5 x*z^2) ≤ 405*x^5 := calc
+      _ = a5 x*(30*z)^2 := by ring
+      _ ≤ 405*x*(x^2)^2 := by
+        have h' : a5 x ≤ 405*x := by unfold a5; omega
+        gcongr
+      _ = _ := by ring
+    have h2 : 30*(b5 x*z) ≤ 7*x^5 := calc
+      _ = b5 x*(30*z) := by ring
+      _ ≤ 7*x^3*x^2 := by gcongr
+      _ = _ := by ring
+    linarith only [h1,h2,hc0,pow_pos hx0 5]
+lemma witness_identity {x z : ℤ} (h : z^3 = 1+x+x^2+x^3+x^4) :
+    x^5 ∣ (a5 x*z-b5 x) * witness5 x z := by
+  refine ⟨-224370+164655*x+120*x^2-(8424+36*x)*z, ?_⟩
+  unfold witness5 a5 b5 c5
+  linear_combination (405*x-486)^2 * h
+theorem no_cube_five {p q : ℕ} (hp : p.Prime) : repunit p 5 ≠ q^3 := by
+  intro he
+  by_cases h512 : p < 512
+  · have h := certifiedCubes ⟨p-2,by omega⟩
+    change cubeGap (p-2+2) = true at h
+    rw [Nat.sub_add_cancel hp.two_le] at h
+    unfold cubeGap at h
+    simp only [rf_eq hp.one_lt,he,decide_eq_true_eq] at h
+    obtain ⟨h1,h2⟩ := h
+    generalize cubeFloor (q^3) 14 1 = r at h1 h2
+    rcases le_or_gt q r with h'|h'
+    · exact (not_le_of_gt h1) (Nat.pow_le_pow_left h' _)
+    · exact (not_le_of_gt h2) (Nat.pow_le_pow_left h' _)
+  have hp5 : 512 ≤ p := by omega
+  have : Fact p.Prime := ⟨hp⟩
+  have hc : IsCoprime (p : ℤ) (a5 p*q-b5 p) := by
+    rw [(Nat.prime_iff_prime_int.mp hp).coprime_iff_not_dvd,
+      ← ZMod.intCast_zmod_eq_zero_iff_dvd]
+    have h486 : (486 : ZMod p) ≠ 0 := by
+      intro h
+      have hd := (ZMod.natCast_eq_zero_iff 486 p).mp (by simpa using h)
+      have := Nat.le_of_dvd (by decide : 0 < 486) hd
+      omega
+    have hq := cube_nontrivial hp5 he
+    unfold a5 b5
+    push_cast
+    simp only [ZMod.natCast_self, zero_pow (by decide : (2:ℕ) ≠ 0),
+      zero_pow (by decide : (3:ℕ) ≠ 0),mul_zero,add_zero]
+    intro h
+    apply mul_ne_zero h486 (sub_ne_zero.mpr hq)
+    linear_combination -h
+  have hq3 : q^3 = 1+p+p^2+p^3+p^4 := by rw [← he]; simp [repunit,sum_range_succ]
+  have hi : (p:ℤ)^5 ∣ witness5 p q :=
+    hc.pow_left.dvd_of_dvd_mul_left (witness_identity (by exact_mod_cast hq3))
+  obtain ⟨hl,hu⟩ := cube_size hp5 he
+  obtain ⟨hpos,hlt⟩ := witness_size (x := p) (z := q)
+    (by exact_mod_cast hp5) (by exact_mod_cast hl) (by exact_mod_cast hu)
+  exact (not_le_of_gt hlt) (Int.le_of_dvd hpos hi)
+end SpectralTargetA247838
+end File6
+
+section File7
+namespace SpectralTargetA247838
+open Finset
+def rootFloor (q b : ℕ) : ℕ → ℕ → ℕ
+  | 0, lo => lo
+  | k+1, lo =>
+      let z := lo + 2^k
+      rootFloor q b k (if z^b < q then z else lo)
+def gap (x n b bits : ℕ) : Bool :=
+  let q := rf x n
+  let r := rootFloor q b bits 1
+  decide (r^b < q ∧ q < (r+1)^b)
+lemma gap_sound {x n b bits : ℕ} (hx : 1 < x) (h : gap x n b bits = true) (y : ℕ) :
+    repunit x n ≠ y^b := by
+  intro he
+  unfold gap at h
+  simp only [rf_eq hx, he, decide_eq_true_eq] at h
+  obtain ⟨h1,h2⟩ := h
+  generalize rootFloor (y^b) b bits 1 = r at h1 h2
+  rcases le_or_gt y r with h'|h'
+  · exact (not_le_of_gt h1) (Nat.pow_le_pow_left h' _)
+  · exact (not_le_of_gt h2) (Nat.pow_le_pow_left h' _)
+def rq (x n : ℕ) := if x = 0 then 1 else if x = 1 then n else rf x n
+lemma rq_eq (x : ℕ) {n : ℕ} (hn : 0 < n) : rq x n = repunit x n := by
+  unfold rq
+  split
+  · subst x
+    obtain ⟨t,rfl⟩ := Nat.exists_eq_succ_of_ne_zero hn.ne'
+    simp [repunit,sum_range_succ']
+  split
+  · subst x; simp [repunit]
+  exact rf_eq (by omega) _
+def allowed (m n b : ℕ) (s : List ℕ) : Prop :=
+  ∀ i j : Fin m, rq i.val n % m = j.val^b % m → i.val ∈ s
+lemma residue {p n q b m : ℕ} {s : List ℕ} (hm : 0 < m) (hn : 0 < n)
+    (h : allowed m n b s) (he : repunit p n = q^b) : p % m ∈ s := by
+  apply h ⟨p%m,Nat.mod_lt _ hm⟩ ⟨q%m,Nat.mod_lt _ hm⟩
+  dsimp only
+  rw [rq_eq _ hn, ← Nat.pow_mod, ← he,repunit,repunit,sum_nat_mod,sum_nat_mod (range n) m
+    (fun i ↦ p^i)]
+  congr 1
+  apply sum_congr rfl
+  intro i _
+  exact (Nat.pow_mod p i m).symm
+lemma nonzero_mod {p m : ℕ} (hp : p.Prime) (h : 1 < m) (hm : m < p) :
+    p % m ≠ 0 := by
+  intro h0
+  rcases hp.eq_one_or_self_of_dvd m (Nat.dvd_of_mod_eq_zero h0) with h'|h' <;> omega
+def primes17 : List ℕ := [17,19,23,29,31,37,41,43,47,53,59,61,67,71,73,79,83]
+def primes11 : List ℕ := [11,13,17,19,23,29,31,37,41,43,47,53]
+def odds5 : List ℕ := [5,7,9,11,13,15,17,19,21]
+theorem cube11cert : ∀ i : Fin 548, ∀ r ∈ ([97,125] : List ℕ),
+    let x := 126*i.val+r
+    x%13 ∈ ([5,8,12] : List ℕ) → gap x 11 3 57 = true := by decide +kernel
+theorem cube13cert : ∀ i : Fin 477,
+    let x := 6*i.val+5
+    x%19 ∈ ([0,6,7,8,11,12,16,18] : List ℕ) → gap x 13 3 48 = true := by decide +kernel
+theorem smallcert : ∀ i : Fin 18, gap (i.val+2) 11 3 57 = true ∧
+    gap (i.val+2) 13 3 48 = true ∧ gap (i.val+2) 7 5 23 = true := by decide +kernel
+theorem cube17cert : ∀ n ∈ primes17, ∀ i : Fin 157,
+    (i.val+2)^(n-6) < 41^15 → gap (i.val+2) n 3 45 = true := by decide +kernel
+theorem five7cert : ∀ i : Fin 331, ∀ r ∈ ([51,251,351] : List ℕ),
+    let x := 550*i.val+r
+    x%31 ∈ ([0,4,5,6,9,11,13,14,15,18,25,26,30] : List ℕ) → gap x 7 5 24 = true := by
+  decide +kernel
+theorem higher7cert : ∀ b ∈ ([11,13] : List ℕ), ∀ i : Fin 274,
+    gap (2*b*(i.val+1)+1) 7 b 12 = true := by decide +kernel
+theorem mids11cert : ∀ i : Fin 79, ∀ n ∈ primes11,
+    (2*i.val+3)^(8*n-33) < 41^75 → ∀ b ∈ odds5, gap (2*i.val+3) n b 18 = true := by
+  decide +kernel
+end SpectralTargetA247838
+end File7
+
+section File8
+namespace SpectralTargetA247838
+open Finset
+lemma value_small {p n q b : ℕ} (hp : 1 < p) (he : repunit p n = q^b) :
+    q^b < p^n ∧ q^b ≤ 2 * p^(n-1) := by
+  have h := repunit_identity (n := n) hp
+  rw [he] at h
+  have hx := Nat.le_mul_of_pos_right (q^b) (show 0 < p-1 by omega)
+  refine ⟨by omega, ?_⟩
+  apply Nat.le_of_mul_le_mul_right _ (show 0 < p-1 by omega)
+  by_cases hn : n = 0
+  · rw [hn,pow_zero] at h
+    omega
+  calc
+    _ ≤ p^n := by omega
+    _ = p^(n-1) * p := by rw [← pow_succ, Nat.sub_add_cancel (by omega)]
+    _ ≤ p^(n-1) * (2*(p-1)) := Nat.mul_le_mul_left _ (by omega)
+    _ = _ := by ring
+lemma base_order {p q n b : ℕ} (hp : p.Prime) (hb : b.Prime) (hn : 2 ≤ n)
+    (he : repunit p n = q^b) (h1 : (q : ZMod p) ≠ 1) : b ∣ p-1 := by
+  let : Fact p.Prime := ⟨hp⟩
+  have hpow : (q : ZMod p)^b = 1 := by
+    rw [← Nat.cast_pow,← he,show n = n-1+1 by omega]
+    simp [repunit,sum_range_succ']
+  have hd := orderOf_dvd_iff_pow_eq_one.mpr hpow
+  have horder := (hb.eq_one_or_self_of_dvd _ hd).resolve_left
+    (fun h ↦ h1 (orderOf_eq_one_iff.mp h))
+  have h0 : (q : ZMod p) ≠ 0 := by
+    intro h
+    rw [h,zero_pow hb.ne_zero] at hpow
+    exact zero_ne_one hpow
+  rw [← horder]
+  apply orderOf_dvd_iff_pow_eq_one.mpr
+  simpa using FiniteField.pow_card_sub_one_eq_one (q : ZMod p) h0
+lemma order_large {p q n b : ℕ} (hp : p.Prime) (hb : b.Prime) (hn : 2 ≤ n)
+    (hnb : n ≤ b) (hq : 1 < q) (he : repunit p n = q^b) : b ∣ p-1 := by
+  apply base_order hp hb hn he
+  intro h
+  have hv := (value_small hp.one_lt he).1
+  have hqp : q < p := by
+    by_contra! h'
+    exact (not_le_of_gt hv)
+      ((Nat.pow_le_pow_right hp.pos hnb).trans (Nat.pow_le_pow_left h' _))
+  have hh := (ZMod.natCast_eq_natCast_iff q 1 p).mp (by simpa using h)
+  unfold Nat.ModEq at hh
+  rw [Nat.mod_eq_of_lt hqp,Nat.mod_eq_of_lt hp.one_lt] at hh
+  omega
+lemma not_one {p q n b : ℕ} (hp : p.Prime) (hb : 1 < b) (hn : 2 ≤ n)
+    (hq : 1 < q) (he : repunit p n = q^b) (hsize : b*q ≤ p^2) : (q : ZMod p) ≠ 1 := by
+  intro hone
+  have hd : p ∣ q-1 := by
+    rw [← ZMod.natCast_eq_zero_iff,Nat.cast_sub (by omega),Nat.cast_one,hone,sub_self]
+  obtain ⟨k,hk⟩ := hd
+  have hqk : q = p*k+1 := by omega
+  have hbk : b*k < p := by
+    apply Nat.lt_of_mul_lt_mul_left (a := p)
+    rw [hqk] at hsize
+    linarith only [hsize,hb]
+  have hr (j : ℕ) : repunit p (j+1) = 1+p*repunit p j := by
+    simp [repunit, sum_range_succ', mul_sum, mul_comm, add_comm, pow_succ]
+  have hid : repunit p (n-1) = k * repunit q b := by
+    have hg := repunit_identity (n := b) hq
+    rw [← he, hk] at hg
+    have hr' := hr (n-1)
+    rw [Nat.sub_add_cancel (by omega)] at hr'
+    apply Nat.eq_of_mul_eq_mul_left hp.pos
+    linarith only [hg,hr']
+  have hc := congrArg (fun t : ℕ ↦ (t : ZMod p)) hid
+  have hz : (repunit p (n-1) : ZMod p) = 1 := by
+    rw [show n-1=n-2+1 by omega,hr]; simp
+  rw [hz,Nat.cast_mul] at hc
+  have hc' : (repunit q b : ZMod p) = b := by simp [repunit,hone]
+  rw [hc',mul_comm] at hc
+  have hmod : b*k ≡ 1 [MOD p] :=
+    (ZMod.natCast_eq_natCast_iff _ _ _).mp (by push_cast; exact hc.symm)
+  unfold Nat.ModEq at hmod
+  rw [Nat.mod_eq_of_lt hbk,Nat.mod_eq_of_lt hp.one_lt] at hmod
+  exact hb.ne' (Nat.eq_one_of_dvd_one ⟨k,hmod.symm⟩)
+theorem no_cube_seven {p q : ℕ} (hp : 1 < p) : repunit p 7 ≠ q^3 := by
+  intro he
+  by_cases h : p = 2
+  · subst p
+    rw [show repunit 2 7 = 127 by decide] at he
+    by_cases hq : q ≤ 5
+    · have := Nat.pow_le_pow_left hq 3
+      omega
+    · have := Nat.pow_le_pow_left (show 6 ≤ q by omega) 3
+      omega
+  let a := 9*p^2+3*p+2
+  have h1 : a^3 < 9^3 * repunit p 7 := by
+    have h' : 9^3 * repunit p 7 = a^3 + (721+693*p+567*p^2+378*p^3) := by
+      norm_num [a,repunit,sum_range_succ]
+      ring
+    omega
+  have h2 : 9^3 * repunit p 7 < (a+1)^3 := by
+    obtain ⟨r,hr⟩ : ∃ r, p = r+3 := ⟨p-3, by omega⟩
+    have h' : (a+1)^3 = 9^3 * repunit p 7 + (7560+17334*r+10773*r^2+2700*r^3+243*r^4) := by
+      norm_num [a,hr,repunit,sum_range_succ]
+      ring
+    omega
+  rw [he,← mul_pow] at h1 h2
+  rcases le_or_gt (9*q) a with h'|h'
+  · exact (not_le_of_gt h1) (Nat.pow_le_pow_left h' _)
+  · exact (not_le_of_gt h2) (Nat.pow_le_pow_left h' _)
+theorem no_cube_eleven {p q : ℕ} (hp : p.Prime) (hlim : p < 68921) :
+    repunit p 11 ≠ q^3 := by
+  intro he
+  by_cases h : p < 20
+  · have h' := (smallcert ⟨p-2,by have := hp.two_le; omega⟩).1
+    simpa [Nat.sub_add_cancel hp.two_le] using
+      (gap_sound (by omega) h' q) (by simpa [Nat.sub_add_cancel hp.two_le] using he)
+  have h7 := residue (by decide : 0 < 7) (by decide) (s := [0,6])
+    (by unfold allowed; decide +kernel) he
+  have h9 := residue (by decide : 0 < 9) (by decide) (s := [0,7,8])
+    (by unfold allowed; decide +kernel) he
+  have h13 := residue (by decide : 0 < 13) (by decide) (s := [0,5,8,12])
+    (by unfold allowed; decide +kernel) he
+  simp only [List.mem_cons,List.not_mem_nil,or_false] at h7 h9 h13
+  have hh7 := h7.resolve_left (nonzero_mod hp (by decide) (by omega))
+  have hh9 := h9.resolve_left (nonzero_mod hp (by decide) (by omega))
+  have hh13 := h13.resolve_left (nonzero_mod hp (by decide) (by omega))
+  have ho := hp.eq_two_or_odd.resolve_left (by omega)
+  have cert : ∀ i : Fin 126, i.val%7=6 → (i.val%9=7 ∨ i.val%9=8) → i.val%2=1 →
+      i.val ∈ ([97,125] : List ℕ) := by decide +kernel
+  have hr : p%126 ∈ ([97,125] : List ℕ) := by
+    apply cert ⟨p%126, Nat.mod_lt _ (by decide)⟩ <;> dsimp only
+    · rwa [Nat.mod_mod_of_dvd _ (by decide : 7 ∣ 126)]
+    · rwa [Nat.mod_mod_of_dvd _ (by decide : 9 ∣ 126)]
+    · rwa [Nat.mod_mod_of_dvd _ (by decide : 2 ∣ 126)]
+  have hs := cube11cert ⟨p/126,by omega⟩ _ hr
+  dsimp only at hs
+  rw [show 126*(p/126)+p%126=p by omega] at hs
+  exact gap_sound hp.one_lt (hs (by simpa using hh13)) q he
+theorem no_cube_thirteen {p q : ℕ} (hp : p.Prime) (hlim : p < 2858) :
+    repunit p 13 ≠ q^3 := by
+  intro he
+  by_cases h : p < 20
+  · have h' := (smallcert ⟨p-2,by have := hp.two_le; omega⟩).2.1
+    dsimp only at h'
+    rw [Nat.sub_add_cancel hp.two_le] at h'
+    exact gap_sound hp.one_lt h' q he
+  have h9 := residue (by decide : 0 < 9) (by decide) (s := [0,2,5,8])
+    (by unfold allowed; decide +kernel) he
+  have h19 := residue (by decide : 0 < 19) (by decide) (s := [0,6,7,8,11,12,16,18])
+    (by unfold allowed; decide +kernel) he
+  simp only [List.mem_cons,List.not_mem_nil,or_false] at h9
+  have hh9 := h9.resolve_left (nonzero_mod hp (by decide) (by omega))
+  have ho := hp.eq_two_or_odd.resolve_left (by omega)
+  have hs := cube13cert ⟨p/6,by omega⟩
+  dsimp only at hs
+  rw [show 6*(p/6)+5=p by omega] at hs
+  exact gap_sound hp.one_lt (hs h19) q he
+end SpectralTargetA247838
+end File8
+
+section File9
+namespace SpectralTargetA247838
+def CyclicEstimate : Prop :=
+  ∀ X Y H D u a t b : ℕ, 0 < X → 0 < Y → X.Coprime Y → X ≤ H → Y ≤ H →
+    2^36 ≤ H → u.Prime → t.Prime → 6 ≤ a → 3 ≤ b →
+    X * Y = D * u^a → (t^b ∣ X+Y ∨ (X < Y ∧ t^b ∣ Y-X)) →
+    (t^b)^(if 12 ≤ b then 55 else 48) < 41^120 * H^40 * D^100
+def Residual : Prop :=
+  ∀ p n q b : ℕ, p.Prime → n.Prime → 3 ≤ n → q.Prime → Odd b → 3 ≤ b →
+    repunit p n = q^b → 41^15 ≤ p^(n-6)
+lemma simple_of_cyclic (hh : CyclicEstimate) (hsmall : Residual) {q e : ℕ}
+    (hq : q.Prime) : Simple q e := by
+  intro p n b hp hn hn3 ho hb _ heq
+  have hlow := hsmall p n q b hp hn hn3 hq ho hb heq
+  have hn6 : 6 ≤ n := by
+    by_contra! h
+    rw [Nat.sub_eq_zero_of_le h.le, pow_zero] at hlow
+    exact (by decide : ¬ (41:ℕ)^15 ≤ 1) hlow
+  have hlarge : 2^36 ≤ p^n := (show (2:ℕ)^36 ≤ 41^15 by decide).trans
+    (hlow.trans (Nat.pow_le_pow_right hp.pos (by omega)))
+  have hd : q^b ∣ p^n - 1 := by
+    rw [← heq, ← geom_sum_mul_of_one_le hp.one_lt.le]
+    exact dvd_mul_right _ _
+  have h := hh 1 (p^n) (p^n) 1 p n q b (by decide) (by omega) (by simp)
+    (by omega) le_rfl hlarge hp hq hn6 hb rfl (.inr ⟨by omega,hd⟩)
+  have hpow := pred_pow_lt hp.one_lt (show 1 < n by omega)
+  rw [heq] at hpow
+  apply (not_le_of_gt h)
+  calc
+    _ = 41^120 * (p^n)^40 := by simp
+    _ ≤ (p^(n-6))^8 * (p^n)^40 := by
+      apply Nat.mul_le_mul_right
+      exact (show (41:ℕ)^120 ≤ (41^15)^8 by decide).trans (Nat.pow_le_pow_left hlow 8)
+    _ = (p^(n-1))^48 := by rw [← pow_mul, ← pow_mul, ← pow_mul, ← pow_add]; congr 1; omega
+    _ ≤ (q^b)^48 := Nat.pow_le_pow_left hpow.le _
+    _ ≤ _ := Nat.pow_le_pow_right (pow_pos hq.pos _) (by split <;> decide)
+lemma factor_coefficients {q x y m n T : ℕ} (hx : Rep q x m) (hy : Rep q y n)
+    (hxy : x < y) (hTx : T ∣ x-1) (hTy : T ∣ y-1) :
+    ∃ c a d : ℕ, 0 < c ∧ 0 < a ∧ 0 < d ∧ T*c ≤ y ∧ T*a ≤ x ∧ T*d ≤ y ∧
+      c.Coprime (a * y^n) ∧ c + a * y^n = d * x^m := by
+  have hx1 := hx.1.one_lt
+  have hy1 := hy.1.one_lt
+  let g := (x-1).gcd (y-1)
+  let a := (x-1) / g
+  let d := (y-1) / g
+  have hg : 0 < g := Nat.gcd_pos_of_pos_left _ (by omega)
+  have hT : T ≤ g := Nat.le_of_dvd hg (Nat.dvd_gcd hTx hTy)
+  have ha : a*g = x-1 := Nat.div_mul_cancel (Nat.gcd_dvd_left _ _)
+  have hd : d*g = y-1 := Nat.div_mul_cancel (Nat.gcd_dvd_right _ _)
+  have ha0 : 0 < a := Nat.pos_of_ne_zero (by intro h; rw [h, zero_mul] at ha; omega)
+  have had : a < d := Nat.lt_of_mul_lt_mul_right (by rw [ha,hd]; omega : a*g < d*g)
+  have hax : T*a ≤ x := by rw [mul_comm]; exact (Nat.mul_le_mul_left a hT).trans (by omega)
+  have hdy : T*d ≤ y := by rw [mul_comm]; exact (Nat.mul_le_mul_left d hT).trans (by omega)
+  have hcy : d - a < y := by have hd' : d ≤ y-1 := Nat.div_le_self (y-1) g; omega
+  refine ⟨d-a,a,d,by omega,ha0,by omega,(Nat.mul_le_mul_left T (Nat.sub_le d a)).trans hdy,
+    hax,hdy,?_,?_⟩
+  · apply Nat.Coprime.mul_right
+    · exact (Nat.coprime_sub_self_left had.le).mpr (Nat.coprime_div_gcd_div_gcd hg).symm
+    · apply Nat.Coprime.pow_right
+      apply Nat.Coprime.symm
+      exact hy.1.coprime_iff_not_dvd.mpr (fun h ↦ not_le_of_gt hcy (Nat.le_of_dvd (by omega) h))
+  · have hxm := repunit_identity (n := m) hx1
+    have hyn := repunit_identity (n := n) hy1
+    rw [hx.2.2.2, ← ha] at hxm
+    rw [hy.2.2.2, ← hd] at hyn
+    rw [← hxm, ← hyn]
+    calc
+      _ = (d-a + a) + d * (q * (a * g)) := by ring
+      _ = _ := by rw [Nat.sub_add_cancel had.le]; ring
+lemma strong_bound (hh : CyclicEstimate) {X Y D u a t b : ℕ}
+    (hX : 0 < X) (hY : 0 < Y) (hcop : X.Coprime Y) (hlarge : 2^36 ≤ X+Y)
+    (hu : u.Prime) (ht : t.Prime) (ha : 17 ≤ a) (hb : 23 ≤ b)
+    (hprod : X * Y = D * u^a) (hd : t^b ∣ X+Y) :
+    (t^b)^11 < 41^24 * (X+Y)^8 * D^20 := by
+  have h := hh X Y (X+Y) D u a t b hX hY hcop (by omega) (by omega) hlarge hu ht
+    (by omega) (by omega) hprod (.inl hd)
+  rw [if_pos (show 12 ≤ b by omega)] at h
+  by_contra! he
+  have h' := Nat.pow_le_pow_left he 5
+  rw [mul_pow, mul_pow, ← pow_mul, ← pow_mul, ← pow_mul, ← pow_mul] at h'
+  exact not_le_of_gt h h'
+lemma pair_cap (hh : CyclicEstimate) {q x y m n T : ℕ}
+    (hx : Rep q x m) (hy : Rep q y n) (hxy : x < y)
+    (hn : 17 ≤ n) (hm : 23 ≤ m) (hM : 2^36 ≤ x^m)
+    (hT : 0 < T) (hTx : T ∣ x-1) (hTy : T ∣ y-1) :
+    x^(m*5-80)*T^192 < 41^96 := by
+  obtain ⟨c,a,d,hc,ha,hd,hcy,hax,hdy,hcop,heq⟩ := factor_coefficients hx hy hxy hTx hTy
+  have hlarge : 2^36 ≤ c+a*y^n := by rw [heq]; exact hM.trans (Nat.le_mul_of_pos_left _ hd)
+  have h := strong_bound (X := c) (Y := a*y^n) (D := c*a) (b := m) hh hc
+    (Nat.mul_pos ha (pow_pos hy.1.pos _)) hcop hlarge hy.1 hx.1 hn hm (by ring)
+    (heq.symm ▸ dvd_mul_left _ _)
+  rw [heq] at h
+  let M := x^m
+  have h1 : M^3 * T^48 < 41^24 * y^28 * x^20 := by
+    apply Nat.lt_of_mul_lt_mul_right (a := M^8)
+    calc
+      _ = M^11 * T^48 := by ring
+      _ < (41^24 * (d*M)^8 * (c*a)^20) * T^48 :=
+        Nat.mul_lt_mul_of_pos_right h (pow_pos hT _)
+      _ = 41^24 * (T*d*M)^8 * (T*c*(T*a))^20 := by ring
+      _ ≤ 41^24 * (y*M)^8 * (y*x)^20 := by gcongr
+      _ = _ := by ring
+  have h2 : y^16 ≤ M := by
+    have hyq : y^(n-1) < q := by rw [← hy.2.2.2]; exact pred_pow_lt hy.1.one_lt hy.2.1.one_lt
+    have hxm := repunit_identity (n := m) hx.1.one_lt
+    rw [hx.2.2.2] at hxm
+    have hx1 := hx.1.one_lt
+    have hq : q ≤ x^m := (Nat.le_mul_of_pos_right q (show 0 < x-1 by omega)).trans (by omega)
+    exact (Nat.pow_le_pow_right hy.1.pos (by omega : 16 ≤ n-1)).trans (hyq.le.trans hq)
+  have h3 : M^5*T^192 < 41^96*x^80 := by
+    apply Nat.lt_of_mul_lt_mul_right (a := M^7)
+    calc
+      _ = (M^3 * T^48)^4 := by ring
+      _ < (41^24 * y^28 * x^20)^4 := Nat.pow_lt_pow_left h1 (by decide)
+      _ = 41^96*x^80 * (y^16)^7 := by ring
+      _ ≤ _ := Nat.mul_le_mul_left _ (Nat.pow_le_pow_left h2 7)
+  apply Nat.lt_of_mul_lt_mul_right (a := x^80)
+  rw [mul_right_comm, ← pow_add, Nat.sub_add_cancel (by omega : 80 ≤ m*5), pow_mul]
+  exact h3
+end SpectralTargetA247838
+end File9
+
+section File10
+noncomputable section
+namespace OAI.NumberTheory.Beal.Cyclic
+open Real Shape
+inductive Fiber
+  | three | four | six
+deriving DecidableEq
+namespace Fiber
+def s (F : Fiber) : Shape := if F = four then .square else .hex
+def k (F : Fiber) : ℕ := if F = three then 1 else 2
+def d (F : Fiber) : ℝ := (F.k : ℝ) * (F.s.n : ℝ)
+def q : Fiber → ℝ
+  | .three => 15/8
+  | .four => 21/8
+  | .six => 31/8
+lemma k_pos (F : Fiber) : 0 < F.k := by unfold k; split <;> decide
+lemma d_pos (F : Fiber) : 0 < F.d := by cases F <;> simp [d, s, k, n]
+lemma one_lt_q (F : Fiber) : 1 < F.q := by cases F <;> norm_num [q]
+def loss (F : Fiber) (p : ℕ) : ℝ :=
+  F.s.vd p + if F = six ∧ p = 2 then 1 else 0
+def same (F : Fiber) : Bool := decide (F = three)
+def minM (F : Fiber) : ℝ := if F = four then 4 else 3
+def cap : Fiber → ℝ
+  | .three => 1
+  | .four => 5/6
+  | .six => 2/3
+def unitGain (F : Fiber) (M : ℝ) (short : Bool) : ℝ :=
+  score F.q (F.s.weightLog short) 1 ((M-1)/M)
+structure Valid (F : Fiber) (M j : ℝ) : Prop where
+  lower : F.minM ≤ M
+  capped : j ≤ F.cap * ((M-1)/M)
+  tame : 2 * j ≤ F.unitGain M true + F.unitGain M F.same
+def mate {K : Type*} [Neg K] (F : Fiber) (a : K) : K :=
+  if F = three then a else -a
+lemma mate_pow {K : Type*} [Ring K] (F : Fiber) (a : K) :
+    (F.mate a) ^ F.k = a ^ F.k := by
+  unfold mate k
+  split <;> simp
+section
+variable {p : ℕ} [Fact p.Prime]
+structure Pays (F : Fiber) (X : PadicAlgCl p) (x tax : ℝ) : Prop where
+  nonneg : 0 ≤ x
+  one : JExact X x (x - 1)
+  rebate : JExact X x (x - (tax + x / F.d))
+variable {F : Fiber} {M j : ℝ} {X Y : PadicAlgCl p} {x g : ℝ}
+lemma Pays.neg {c : ℝ} (h : F.Pays X x c) : F.Pays (-X) x c :=
+  ⟨h.nonneg, h.one.neg, h.rebate.neg⟩
+lemma Pays.mono {c₁ c₂ : ℝ} (h : F.Pays X x c₁) (le : c₁ ≤ c₂) : F.Pays X x c₂ :=
+  ⟨h.nonneg, h.one, h.rebate.mono (by gcongr)⟩
+inductive FlexibleInput (F : Fiber) (M j : ℝ) (X Y : PadicAlgCl p) (g : ℝ) : Prop where
+  | mk {t x y tax : ℝ}
+      (hx : F.Pays X x tax) (hy : F.Pays Y y tax) (cop : min x y = 0)
+      (hm : t = 0 ∨ (M ≤ t ∧ JExact (X - Y) t (t - 1)))
+      (nonneg : 0 ≤ tax) (le : g ≤ j * t - tax)
+lemma FlexibleInput.padMin (h : F.FlexibleInput M j X Y g) {a b : PadicAlgCl p}
+    (ha : a ^ F.k = X) (hb : b ^ F.k = Y) :
+    F.s.padMin a b = 0 := by
+  subst X Y
+  obtain ⟨hx,hy,cop,-,-,-⟩ := h
+  have vx := hx.one.val.of_pow F.k_pos.ne'
+  have vy := hy.one.val.of_pow F.k_pos.ne'
+  rw [Shape.padMin, vx.padVal, vy.padVal, min_div_div_right (Nat.cast_nonneg _)]
+  rw [cop, zero_div, mul_zero]
+end
+private def u (F : Fiber) (p : ℕ) : ℝ :=
+  if F = three then 0 else if p = 2 then 1 else 0
+private def offset (F : Fiber) (p : ℕ) : ℝ :=
+  F.u p + F.s.wild p + F.s.vd p
+private structure Safe (F : Fiber) (p : ℕ) : Prop where
+  u_nonneg : 0 ≤ F.u p
+  base : F.s.vd p ≤ F.loss p
+  cost : F.s.wild p + F.u p ≤ F.s.vd p + F.loss p
+  vf : ∀ b, F.s.vf p b ≤ F.s.vd p
+  off0 : 0 ≤ F.offset p
+  off1 : F.offset p ≤ F.minM - 1
+  compensate : F.cap * F.offset p ≤ F.loss p + F.s.vf p true + F.s.vf p F.same
+private lemma safe_iff (F : Fiber) (p : ℕ) : Safe F p ↔
+    0 ≤ F.u p ∧ F.s.vd p ≤ F.loss p ∧
+    F.s.wild p + F.u p ≤ F.s.vd p + F.loss p ∧
+    (∀ b, F.s.vf p b ≤ F.s.vd p) ∧ 0 ≤ F.offset p ∧
+    F.offset p ≤ F.minM - 1 ∧ F.cap * F.offset p ≤ F.loss p + F.s.vf p true + F.s.vf p F.same := by
+  constructor
+  · rintro ⟨a,b,c,d,e,f,g⟩
+    exact ⟨a,b,c,d,e,f,g⟩
+  · rintro ⟨a,b,c,d,e,f,g⟩
+    exact ⟨a,b,c,d,e,f,g⟩
+private lemma safe (F : Fiber) (p : ℕ) : Safe F p := by
+  rw [safe_iff]
+  cases F <;>
+    simp [u, offset, loss, s, same, minM, cap, vf, vd, wild, n]
+  all_goals split_ifs <;> first | omega | norm_num
+variable {F : Fiber} {p : Nat.Primes} {M j : ℝ}
+  {X Y r : PadicAlgCl p.val} {x y tax t : ℝ}
+private lemma inactive (hx : F.Pays X x tax) (hy : F.Pays Y y tax) (cop : min x y = 0)
+    (nn : 0 ≤ tax) (hr : r ^ F.k = X / Y) :
+    F.s.Local p F.q r (-tax - F.loss p.val) := by
+  have S := F.safe p.val
+  have hk : VExact p.val (F.k : PadicAlgCl p.val) (F.u p.val) := by
+    unfold k u
+    split
+    · rw [Nat.cast_one]; exact .one
+    · rw [Nat.cast_ofNat]; exact .two
+  have vx := hx.nonneg
+  have vy := hy.nonneg
+  have vd := F.d_pos
+  have hp : JExact (r ^ F.k) (x-y) (x-y - (tax + (x+y)/F.d)) := by
+    rw [hr]
+    exact JExact.div_loss (hx.rebate.mono (by gcongr; linarith))
+      (hy.rebate.mono (by gcongr; linarith))
+  have h := hp.of_pow hk
+  rw [sub_sub _ (tax + _) _] at h
+  have vu := S.u_nonneg
+  refine .inactive h (by positivity) (le_min ?_ ?_)
+  · linarith only [nn, S.base]
+  · have abs_eq : |x - y| = x + y := by
+      rcases le_total x y with h | h
+      · rw [abs_of_nonpos (by linarith)]
+        linarith only [cop, min_eq_left h]
+      · rw [abs_of_nonneg (by linarith)]
+        linarith only [cop, min_eq_right h]
+    rw [abs_div, abs_eq, abs_of_nonneg (Nat.cast_nonneg _), div_div, d]
+    linarith only [S.cost]
+lemma Valid.min_three (h : F.Valid M j) : 3 ≤ M :=
+  le_trans (by unfold minM; split <;> norm_num) h.lower
+private lemma active_scale (h : F.Valid M j) (ht : M ≤ t) (p : Nat.Primes) :
+    ∃ g : Bool → ℝ,
+      (∀ (b : Bool) (r : PadicAlgCl p.val),
+        JExact (r - ε b) (t - F.u p.val) (t - F.u p.val - 1) →
+        F.s.Local p F.q r (g b)) ∧
+      2 * (j*t - F.loss p.val) ≤ g true + g F.same := by
+  have S := F.safe p.val
+  let D := (M-1)/M
+  let O := F.offset p.val
+  let z := t - O/D
+  have hm := h.min_three
+  have pm : 0 < M := by linarith only [hm]
+  have pd : 0 < D := div_pos (by linarith only [hm]) pm
+  have leD : D ≤ 1 := (div_le_one pm).mpr (by linarith)
+  have md : M * D = M - 1 := mul_div_cancel₀ _ pm.ne'
+  have off : O ≤ M-1 := S.off1.trans (by gcongr; exact h.lower)
+  have pz : 0 ≤ z := by
+    apply sub_nonneg.mpr
+    rw [div_le_iff₀ pd]
+    exact off.trans (by rw [← md]; gcongr)
+  have od : O / D * D = O := div_mul_cancel₀ _ pd.ne'
+  refine ⟨fun b => 2*F.s.vf p.val b + z*F.unitGain M b, ?_, ?_⟩
+  · intro b r hr
+    have dep : t - O ≤ F.s.depth p.val b (t - F.u p.val) := by
+      unfold O offset depth
+      linarith only [S.vf b]
+    refine Local.scaled b z D (F.unitGain M b) hr.bound ?_ pz pd.le leD ?_ ?_ le_rfl le_rfl
+    · unfold O offset at off
+      linarith only [off,ht]
+    · exact le_trans (sub_le_sub_left (le_div_self S.off0 pd leD) t) dep
+    · unfold z
+      linarith only [dep, od, md,
+        mul_le_mul_of_nonneg_right ht (sub_nonneg.mpr leD)]
+  · have e : O/D*j ≤ F.cap * O := calc
+      _ ≤ O/D * (F.cap * D) :=
+        mul_le_mul_of_nonneg_left h.capped (div_nonneg S.off0 pd.le)
+      _ = _ := by rw [mul_left_comm, od]
+    have e' := e.trans S.compensate
+    have tame := mul_le_mul_of_nonneg_left h.tame pz
+    unfold z at *
+    linarith only [tame,e']
+lemma FlexibleInput.gain (h : F.Valid M j) {g : ℝ} (inp : F.FlexibleInput M j X Y g)
+    (hr : r ^ F.k = X / Y) :
+    ∃ a b, F.s.Local p F.q r a ∧ F.s.Local p F.q (F.mate r) b ∧
+      2 * (g - F.loss p.val) ≤ a + b := by
+  obtain @⟨t,x,y,tax,hx,hy,cop,hm,nn,le⟩ := inp
+  rcases hm with h0 | ⟨hm,ht⟩
+  · refine ⟨_, _, inactive hx hy cop nn hr,
+      inactive hx hy cop nn ((F.mate_pow r).trans hr), ?_⟩
+    rw [h0] at le
+    linarith only [le]
+  have ht3 := h.min_three.trans hm
+  have vy : y = 0 := by
+    by_cases eq : x = y
+    · rwa [eq, min_self] at cop
+    · have e := hx.one.val.sub_of_ne hy.one.val eq
+      rw [cop] at e
+      linarith only [ht3, ht.val.unique e]
+  have close : JExact (r ^ F.k - 1) t (t - 1) := by
+    have c := ht.div_loss hy.one
+    rw [sub_div, div_self hy.one.val.ne, vy, sub_zero] at c
+    rwa [hr]
+  obtain ⟨G, good, total⟩ := active_scale h hm p
+  have enough : 2 * (g - F.loss p.val) ≤ G true + G F.same :=
+    (show _ ≤ 2 * (j*t - F.loss p.val) from by linarith only [le, nn]).trans total
+  unfold k at close
+  unfold u at good
+  unfold same at enough
+  unfold mate
+  by_cases eq : F = three
+  · simp only [if_pos eq, pow_one] at close
+    simp only [if_pos eq, sub_zero] at good
+    rw [decide_eq_true eq] at enough
+    rw [if_pos eq]
+    exact ⟨_, _, good true r close, good true r close, enough⟩
+  · rw [if_neg eq] at close good ⊢
+    rw [decide_eq_false eq] at enough
+    let v := VExact.two (p := p.val)
+    rcases close.peel_sq_one v (by linarith only [ht3,v.two_le])
+        (by linarith only [ht3,v.two_le]) with ⟨e,_⟩|⟨e,_⟩
+    · exact ⟨_, _, good true r e,
+        good false (-r) (by simpa [ε, sub_eq_add_neg, add_comm] using e.neg), enough⟩
+    · rw [add_comm (G true)] at enough
+      exact ⟨_, _, good false r (by simpa [ε] using e),
+        good true (-r) (by simpa [ε, sub_eq_add_neg, add_comm] using e.neg), enough⟩
+end Fiber
+end OAI.NumberTheory.Beal.Cyclic
+namespace OAI.NumberTheory.Beal.Cyclic.Fiber
+open Real
+variable {F : Fiber} {M j : ℝ}
+def totalLoss : Fiber → ℝ
+  | .three => log 3 / 2
+  | .four => log 2
+  | .six => log 3 / 2 + log 2
+def expense (F : Fiber) (count : ℕ) : ℝ :=
+  F.s.delta + max 0 (log (F.d * count) + budget F.q) + F.totalLoss
+private lemma sum_loss (F : Fiber) :
+    HasPrimeSum (fun p => F.loss p.val) F.totalLoss := by
+  cases F
+  · simpa [loss, s, Shape.vd, Shape.wild, Shape.n, totalLoss] using HasPrimeSum.three.div_const 2
+  · simpa [loss, s, Shape.vd, Shape.wild, Shape.n, totalLoss] using HasPrimeSum.two
+  · simpa [loss, s, Shape.vd, Shape.wild, Shape.n, totalLoss] using
+      (HasPrimeSum.three.div_const 2).add HasPrimeSum.two
+variable {ι : Type}
+structure Family (F : Fiber) (X Y : ι → Qbar) : Prop where
+  x : ∀ i, X i ≠ 0
+  y : ∀ i, Y i ≠ 0
+  xy : ∀ i, X i ≠ Y i
+  opp : F = three → ∀ i, X i ≠ -Y i
+  map : ∀ (σ : Qbar →+* Qbar) i, ∃ j, σ (X i / Y i) = X j / Y j
+variable {X Y : ι → Qbar}
+private def OK (r : Qbar) := r ≠ 0 ∧ r ≠ 1 ∧ r ≠ -1
+private lemma OK.inv {r : Qbar} (h : OK r) : OK r⁻¹ := by
+  simp [OK, inv_eq_iff_eq_inv] at *
+  exact h
+private lemma Family.avoids (fam : F.Family X Y) (i : ι)
+    {r : Qbar} (h : r ^ F.k = X i / Y i) : OK r := by
+  have eq := (div_eq_iff (fam.y i)).mp h.symm
+  refine ⟨?_, ?_, ?_⟩ <;> rintro rfl
+  · exact fam.x i (by rwa [zero_pow F.k_pos.ne', zero_mul] at eq)
+  · exact fam.xy i (by simpa using eq)
+  · unfold k at eq
+    split at eq
+    · exact fam.opp ‹_› i (by simpa using eq)
+    · exact fam.xy i (by simpa using eq)
+private lemma envelope [Fintype ι] (fam : F.Family X Y) (w : Qbar) :
+    ∃ R : Finset Qbar,
+      (∀ i r, r ^ F.k = X i / Y i → r ∈ R) ∧
+      R.card ≤ 2 * (Fintype.card ι * F.k) ∧
+      (∀ r ∈ R, OK r) ∧ inverseStable w R := by
+  classical
+  let S := Finset.univ.biUnion fun i => Polynomial.nthRootsFinset F.k (X i / Y i)
+  have card : S.card ≤ Fintype.card ι * F.k :=
+    Finset.card_biUnion_le_card_mul _ _ _ fun _ _ =>
+      (Multiset.toFinset_card_le _).trans (Polynomial.card_nthRoots _ _)
+  have mem (r : Qbar) : r ∈ S ↔ ∃ i, r ^ F.k = X i / Y i := by
+    simp [S, Polynomial.mem_nthRootsFinset F.k_pos]
+  have ok (r : Qbar) (hr : r ∈ S) : OK r := by
+    obtain ⟨i,eq⟩ := (mem r).mp hr
+    exact fam.avoids i eq
+  refine ⟨S ∪ S.image Inv.inv, ?_, ?_, ?_, ?_⟩
+  · exact fun i r h => Finset.mem_union_left _ ((mem r).mpr ⟨i,h⟩)
+  · rw [two_mul]
+    exact (Finset.card_union_le _ _).trans
+      (Nat.add_le_add card (Finset.card_image_le.trans card))
+  · intro r hr
+    simp only [Finset.mem_union, Finset.mem_image] at hr
+    rcases hr with h|⟨r,h,rfl⟩
+    · exact ok r h
+    · exact (ok r h).inv
+  · intro r hr σ
+    have map (z : Qbar) (hz : z ∈ S) : σ z ∈ S := by
+      obtain ⟨i,eq⟩ := (mem z).mp hz
+      rw [mem, ← map_pow, eq]
+      exact fam.map σ i
+    simp only [Finset.mem_union, Finset.mem_image] at hr ⊢
+    rcases hr with h|⟨r,h,rfl⟩
+    · exact ⟨fun _ => .inl (map _ h), fun _ => .inr ⟨_, map _ h, rfl⟩⟩
+    · rw [map_inv₀, inv_inv]
+      exact ⟨fun _ => .inr ⟨_, map _ h, rfl⟩, fun _ => .inl (map _ h)⟩
+def arch (F : Fiber) (x y : ℂ) : ℝ :=
+  log (‖x‖ ^ (2 / F.d) + ‖y‖ ^ (2 / F.d))
+private lemma arch_pow (F : Fiber) (z : ℂ) :
+    ‖z‖ ^ ((2:ℝ)/F.s.n) = ‖z ^ F.k‖ ^ (2 / F.d) := by
+  have kn : (F.k : ℝ) ≠ 0 := by exact_mod_cast F.k_pos.ne'
+  rw [norm_pow, ← rpow_natCast_mul (norm_nonneg _), d, ← div_div,
+    ← mul_div_assoc, mul_div_cancel₀ _ kn]
+private structure Roots (F : Fiber) (X Y : Qbar) where
+  a : Bool → Qbar
+  b : Bool → Qbar
+  ha : ∀ i, (a i)^F.k = X
+  hb : ∀ i, (b i)^F.k = Y
+  mate : a false / b false = F.mate (a true / b true)
+private lemma roots (F : Fiber) (X Y : Qbar) : Nonempty (Roots F X Y) := by
+  obtain ⟨a,ha⟩ := IsAlgClosed.exists_pow_nat_eq X F.k_pos
+  obtain ⟨b,hb⟩ := IsAlgClosed.exists_pow_nat_eq Y F.k_pos
+  refine ⟨⟨fun i => bif i then a else F.mate a, fun _ => b, ?_, fun _ => hb, ?_⟩⟩
+  · rintro (_|_) <;> simp [mate_pow, ha]
+  · unfold mate; split <;> simp [neg_div]
+private lemma localPair (h : F.Valid M j) (p : Nat.Primes)
+    (σ : Qbar →+* PadicAlgCl p.val) {X Y : Qbar} (rt : Roots F X Y) {g : ℝ}
+    (inp : F.FlexibleInput M j (σ X) (σ Y) g) :
+    ∃ f : Bool → ℝ,
+      (∀ i, F.s.Local p F.q (σ (rt.a i) / σ (rt.b i)) (f i) ∧
+        F.s.padMin (σ (rt.a i)) (σ (rt.b i)) = 0) ∧
+      2 * (g - F.loss p.val) ≤ ∑ i, f i := by
+  have xa i : (σ (rt.a i))^F.k = σ X := by rw [← map_pow, rt.ha]
+  have xb i : (σ (rt.b i))^F.k = σ Y := by rw [← map_pow, rt.hb]
+  obtain ⟨a,b,ha,hb,ge⟩ :=
+    inp.gain h (show (σ (rt.a true) / σ (rt.b true))^F.k = σ X / σ Y
+      from by rw [div_pow, xa, xb])
+  refine ⟨fun i => bif i then a else b, fun i => ⟨?_, inp.padMin (xa i) (xb i)⟩, ?_⟩
+  · cases i
+    · have mapMate (z : Qbar) : σ (F.mate z) = F.mate (σ z) := by
+        unfold mate
+        split <;> simp
+      rw [← map_div₀, rt.mate, mapMate, map_div₀]
+      exact hb
+    · exact ha
+  · rw [Fintype.sum_bool]
+    exact ge
+theorem relaxed_bound [Fintype ι] [Nonempty ι]
+    (global : Global Shape.Local) (h : F.Valid M j) (fam : F.Family X Y)
+    {A G : ℝ} {g : Nat.Primes → ℝ} (sum : HasPrimeSum g G)
+    (big : 9 ≤ A)
+    (atInfinity : ∀ (σ : Qbar →+* ℂ) i, F.arch (σ (X i)) (σ (Y i)) ≤ A)
+    (atFinite : ∀ (p : Nat.Primes) (σ : Qbar →+* PadicAlgCl p.val),
+      ∃ u : ι → ℝ, (∀ i, F.FlexibleInput M j (σ (X i)) (σ (Y i)) (u i)) ∧
+        Fintype.card ι * g p ≤ ∑ i, u i) :
+    G ≤ A + F.expense (Fintype.card ι) := by
+  let t (i : ι) := (roots F (X i) (Y i)).some
+  let a (i : ι × Bool) := (t i.1).a i.2
+  let b (i : ι × Bool) := (t i.1).b i.2
+  obtain ⟨w,hw⟩ := F.s.exists_root Qbar
+  obtain ⟨R,mem,card,avoid,stable⟩ := envelope fam w
+  have ab (i : ι × Bool) : a i / b i ∈ R := by
+    apply mem i.1
+    unfold a b
+    rw [div_pow, Roots.ha, Roots.hb]
+  have net := sum.sub F.sum_loss
+  rw [expense, ← add_assoc, ← add_assoc, ← sub_le_iff_le_add, ← net.eq]
+  refine (global F.s w R a b F.q A _ _ hw stable avoid ab F.one_lt_q
+    net.fin HasPrimeSum.zero.fin ?_ ?_ (by rwa [HasPrimeSum.zero.eq, add_zero])).trans ?_
+  · intro i σ
+    unfold a b
+    rw [arch_pow, arch_pow, ← map_pow, ← map_pow, Roots.ha, Roots.hb]
+    exact atInfinity σ i.1
+  · intro p σ
+    obtain ⟨u,inp,ge⟩ := atFinite p σ
+    choose f loc total using fun i => localPair h p σ (t i) (inp i)
+    refine ⟨fun i => f i.1 i.2,
+      fun i => ⟨(loc _ _).1, (loc _ _).2.le⟩, ?_⟩
+    have e (i : ι × Bool) : F.s.padMin (σ (a i)) (σ (b i)) = 0 := (loc _ _).2
+    simp only [e, add_zero, Fintype.card_prod, Fintype.card_bool]
+    rw [Fintype.sum_prod_type]
+    refine le_trans ?_ (Finset.sum_le_sum (fun i _ => total i))
+    rw [← Finset.mul_sum, Finset.sum_sub_distrib, Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
+    push_cast
+    linarith only [ge]
+  · have n_pos := F.s.n_pos
+    have c_pos : 0 < R.card := Finset.card_pos.mpr ⟨_,ab (Classical.ofNonempty)⟩
+    gcongr
+    rw [d, div_le_iff₀ (by norm_num : (0:ℝ)<2)]
+    have le : (R.card : ℝ) ≤ 2 * (Fintype.card ι * F.k : ℝ) := by exact_mod_cast card
+    linarith only [mul_le_mul_of_nonneg_left le (Nat.cast_nonneg F.s.n)]
+end OAI.NumberTheory.Beal.Cyclic.Fiber
+end
+end File10
+
+section File11
+namespace SpectralTargetA247838
+open OAI.NumberTheory.Beal OAI.NumberTheory.Beal.Numerics OAI.NumberTheory.Beal.Cyclic
+open OAI.NumberTheory.Beal.Cyclic.Fiber Real
+lemma checked_exp (x y : Q) (h : x.ble (y.expLower 20 (2^72)) = true) :
+    x.val ≤ exp y.val := ((Q.ble_spec x _).mp h).trans (y.expLower_le _ _)
+lemma expense_bound : six.expense 1 ≤ 3.01 := by
+  have h31 : log (31/8) ≤ 1.355 := by
+    rw [log_le_iff_le_exp (by norm_num)]
+    have h := checked_exp ⟨31,8⟩ ⟨1355,1000⟩ (by decide +kernel)
+    norm_num [Q.val, Q.den] at h ⊢
+    exact h
+  have h23 : 1.056 ≤ log (23/8) := by
+    have h := checked_exp ⟨8,23⟩ ⟨-1056,1000⟩ (by decide +kernel)
+    norm_num [Q.val, Q.den] at h
+    have h' : log (8/23) ≤ -1.056 := by
+      rw [log_le_iff_le_exp (by norm_num)]
+      norm_num
+      exact h
+    rw [show (8:ℝ)/23 = (23/8 : ℝ)⁻¹ by norm_num, log_inv] at h'
+    linarith
+  have h6 : log 6 ≤ 1.792 := by
+    rw [log_le_iff_le_exp (by norm_num)]
+    have h := checked_exp ⟨6,1⟩ ⟨1792,1000⟩ (by decide +kernel)
+    norm_num [Q.val, Q.den] at h ⊢
+    exact h
+  have h3 : log 3 ≤ 1.099 := by
+    rw [log_le_iff_le_exp (by norm_num)]
+    have h := checked_exp ⟨3,1⟩ ⟨1099,1000⟩ (by decide +kernel)
+    norm_num [Q.val,Q.den] at h ⊢
+    exact h
+  have h2 := log_two_lt_d9
+  have hsq : log (√3) = log 3 / 2 := Real.log_sqrt (by norm_num)
+  norm_num [expense, s, Shape.delta, Shape.e, d, k, Shape.n, budget, q, totalLoss,
+    show six ≠ four by decide, show six ≠ three by decide]
+  rw [← le_sub_iff_add_le, ← le_sub_iff_add_le']
+  apply max_le <;> linarith
+lemma log41_bound : log 2 + 3.01 < log 41 := by
+  have h := checked_exp ⟨1,41⟩ ⟨-371,100⟩ (by decide +kernel)
+  norm_num [Q.val,Q.den] at h
+  have h' : log (1/41) ≤ -3.71 := by
+    rw [log_le_iff_le_exp (by norm_num)]
+    norm_num
+    exact h
+  rw [one_div, log_inv] at h'
+  linarith only [h', log_two_lt_d9]
+lemma exp_rate {v r : ℝ} (hv : 0 < v) (hr : r^8 ≤ v⁻¹) :
+    r ≤ exp (-(log v / 4)/2) := by
+  by_contra! h
+  have hlt := pow_lt_pow_left₀ h (exp_pos _).le (by decide : (8:ℕ) ≠ 0)
+  rw [← Real.exp_nat_mul,
+      show (↑(8:ℕ):ℝ) * (-(log v / 4)/2) = -log v by norm_num; ring,
+      exp_neg, exp_log hv] at hlt
+  exact (not_le_of_gt hlt) hr
+lemma valid_of {M j w : ℝ} (hm : 3 ≤ M) (hj : j ≤ (2/3)*((M-1)/M))
+    (hw : 0 ≤ w) (hw' : w^2 ≤ ((M-1)/M)*(2-(M-1)/M))
+    (hc : 2*j ≤ 2*(0.96467*1.96850*w-1)/(31/8-1) +
+        2*(0.73299*1.96850*w-1)/(31/8-1)) :
+    six.Valid M j := by
+  have h0 := exp_rate (r := 0.96467) (by norm_num : 0 < (4:ℝ)/3) (by norm_num)
+  have h1 := exp_rate (r := 0.73299) (by norm_num : 0 < (12:ℝ)) (by norm_num)
+  have hq : (1.96850:ℝ) ≤ √(31/8) := Real.le_sqrt_of_sq_le (by norm_num)
+  have h2 := Real.le_sqrt_of_sq_le hw'
+  have hL := mul_le_mul (mul_le_mul h0 hq (by norm_num) (exp_pos _).le) h2 hw (by positivity)
+  have hR := mul_le_mul (mul_le_mul h1 hq (by norm_num) (exp_pos _).le) h2 hw (by positivity)
+  refine ⟨by simpa [minM] using hm, by simpa [cap] using hj, hc.trans ?_⟩
+  simp only [unitGain, Shape.score, s, show (six = four) = False by decide, if_false,
+    Shape.weightLog, same, show decide (six = three) = false by decide, q, mul_one]
+  apply add_le_add
+  · exact div_le_div_of_nonneg_right
+      (mul_le_mul_of_nonneg_left (sub_le_sub hL le_rfl) (by norm_num)) (by norm_num)
+  · exact div_le_div_of_nonneg_right
+      (mul_le_mul_of_nonneg_left (sub_le_sub hR le_rfl) (by norm_num)) (by norm_num)
+lemma rate_three : six.Valid 3 (2/5) := by
+  apply valid_of (w := 0.94280) <;> norm_num
+lemma rate_twelve : six.Valid 12 (11/24) := by
+  apply valid_of (w := 0.99652) <;> norm_num
+end SpectralTargetA247838
+end File11
+
+section File12
+namespace SpectralTargetA247838
+open OAI.NumberTheory.Beal OAI.NumberTheory.Beal.Cyclic
+open OAI.NumberTheory.Beal.Cyclic.Fiber Real
+variable {p : Nat.Primes}
+lemma integer_test {X : ℤ} {x : ℕ} (hx : 0 < x) (ex : X.natAbs = x) :
+    JExact (X : PadicAlgCl p.val) (x.factorization p.val)
+      ((x.factorization p.val : ℝ) - 1) := by
+  have ne : X ≠ 0 := by omega
+  rw [Nat.factorization_def x p.property, ← ex]
+  exact .intCast ne
+lemma test_payment {X : ℤ} {x D : ℕ} (hx : 0 < x) (ex : X.natAbs = x)
+    (hs : x.factorization p.val = 0 ∨ 6 ≤ x.factorization p.val ∨ 1 ≤ D.factorization p.val) :
+    six.Pays (X : PadicAlgCl p.val) (x.factorization p.val) (5/6 * (D.factorization p.val : ℝ)) := by
+  have h := integer_test (p := p) hx ex
+  refine ⟨Nat.cast_nonneg _, h, ?_⟩
+  have fact : six.d = 6 := by norm_num [d,k,s,Shape.n,show six ≠ four by decide, show six ≠ three by decide]
+  rw [fact]
+  have hD0 : 0 ≤ (D.factorization p.val : ℝ) := Nat.cast_nonneg _
+  by_cases hz : x.factorization p.val = 0
+  · rw [hz,Nat.cast_zero] at h ⊢
+    exact ((JBound.intCast X).exact h.val).mono (by linarith)
+  apply h.mono
+  have h1 : (1:ℝ) ≤ x.factorization p.val := by exact_mod_cast Nat.pos_of_ne_zero hz
+  rcases hs.resolve_left hz with ha | hb
+  · have h6 : (6:ℝ) ≤ x.factorization p.val := by exact_mod_cast ha
+    linarith
+  · have hD : (1:ℝ) ≤ D.factorization p.val := by exact_mod_cast hb
+    linarith
+lemma valuations {x y D u a : ℕ} (hx : 0 < x) (hy : 0 < y) (hu : 0 < u)
+    (ha : 6 ≤ a) (hcop : x.Coprime y) (hprod : x*y = D*u^a) :
+    min (x.factorization p.val) (y.factorization p.val) = 0 ∧
+      (x.factorization p.val = 0 ∨ 6 ≤ x.factorization p.val ∨ 1 ≤ D.factorization p.val) ∧
+      (y.factorization p.val = 0 ∨ 6 ≤ y.factorization p.val ∨ 1 ≤ D.factorization p.val) := by
+  have hD : D ≠ 0 := by
+    intro h
+    rw [h, zero_mul] at hprod
+    exact (Nat.mul_pos hx hy).ne' hprod
+  have hm : min (x.factorization p.val) (y.factorization p.val) = 0 := by
+    have h := congrArg (fun f : ℕ →₀ ℕ ↦ f p.val) (Nat.factorization_gcd hx.ne' hy.ne')
+    simpa [hcop.gcd_eq_one] using h.symm
+  refine ⟨hm, ?_⟩
+  have hsum := congrArg (fun n : ℕ ↦ n.factorization p.val) hprod
+  simp only [Nat.factorization_mul hx.ne' hy.ne', Nat.factorization_mul hD
+    (pow_pos hu a).ne', Nat.factorization_pow, Finsupp.add_apply, Finsupp.smul_apply,
+    smul_eq_mul] at hsum
+  by_cases h : u.factorization p.val = 0
+  · rw [h, mul_zero] at hsum
+    omega
+  have hbig := ha.trans (Nat.le_mul_of_pos_right a (Nat.pos_of_ne_zero h))
+  omega
+lemma prime_test {X Y : ℤ} {x y D u a t b : ℕ} {M j : ℝ}
+    (hx : 0 < x) (hy : 0 < y) (hu : 0 < u) (ht : 0 < t)
+    (ha : 6 ≤ a) (hcop : x.Coprime y) (hprod : x*y = D*u^a)
+    (ex : X.natAbs = x) (ey : Y.natAbs = y) (hxy : X ≠ Y)
+    (hdiv : t^b ∣ (X-Y).natAbs) (hm : M ≤ (b : ℝ)) (hj : 0 ≤ j) :
+    six.FlexibleInput M j (X : PadicAlgCl p.val) (Y : PadicAlgCl p.val)
+      (j * ((t^b).factorization p.val : ℝ) - 5/6 * (D.factorization p.val : ℝ)) := by
+  obtain ⟨hmin,h1,h2⟩ := valuations (p := p) hx hy hu ha hcop hprod
+  have hX := test_payment hx ex h1
+  have hY := test_payment hy ey h2
+  have hmin' : min (x.factorization p.val : ℝ) (y.factorization p.val : ℝ) = 0 := by
+    exact_mod_cast hmin
+  have htax : 0 ≤ 5/6 * (D.factorization p.val : ℝ) := by positivity
+  by_cases h : (t^b).factorization p.val = 0
+  · refine .mk (t := 0) hX hY hmin' (.inl rfl) htax ?_
+    rw [h,Nat.cast_zero]
+  have hv : 0 < (X-Y).natAbs := by omega
+  have htV := (Nat.factorization_le_iff_dvd (pow_pos ht b).ne' hv.ne').mpr hdiv p.val
+  have htV' : ((t^b).factorization p.val : ℝ) ≤ (X-Y).natAbs.factorization p.val := by
+    exact_mod_cast htV
+  have hb : b ≤ (t^b).factorization p.val := by
+    rw [Nat.factorization_pow,Finsupp.smul_apply,smul_eq_mul] at h ⊢
+    exact Nat.le_mul_of_pos_right b (Nat.pos_of_ne_zero (by intro h0; simp [h0] at h))
+  have he := integer_test (p := p) hv rfl
+  rw [Int.cast_sub] at he
+  exact .mk hX hY hmin' (.inr ⟨hm.trans ((Nat.cast_le.mpr hb).trans htV'),he⟩)
+    htax (sub_le_sub (mul_le_mul_of_nonneg_left htV' hj) le_rfl)
+end SpectralTargetA247838
+end File12
+
+section File13
+namespace SpectralTargetA247838
+open Finset
+def f7 (u : ℕ) := 6^6 + 6^5*u + 6^4*u^2 + 6^3*u^3 + 6^2*u^4 + 6*u^5 + u^6
+lemma mono_f7 : Monotone f7 := by
+  intro a b h
+  unfold f7
+  gcongr
+lemma f7_at (y : ℕ) : f7 (6*y) = 6^6*repunit y 7 := by
+  norm_num [repunit, f7, sum_range_succ]
+  ring
+set_option maxHeartbeats 1100000 in
+lemma no_7_13 {x y : ℕ} (hx : 1 < x) : repunit x 13 ≠ repunit y 7 := by
+  intro heq
+  let k := 6*x^2+(x-1)
+  obtain ⟨z,hz⟩ : ∃ z, x = z+2 := ⟨x-2,by omega⟩
+  have hL : f7 k < 6^6*repunit x 13 := by
+    dsimp only [k]
+    rw [hz,show z+2-1=z+1 by omega]
+    have eq : 6^6 * repunit (z+2) 13 = f7 (6*(z+2)^2+(z+1)) +
+        (60936365 + 276177492*z + 569239341*z^2 + 699839812*z^3 + 567054387*z^4 +
+        315927564*z^5 + 122428943*z^6 + 32554620*z^7 + 5679828*z^8 + 586656*z^9 +
+        27216*z^10) := by
+      norm_num [repunit, sum_range_succ, f7]
+      ring
+    rw [eq]; omega
+  have hU : 6^6*repunit x 13 < f7 (k+1) := by
+    dsimp only [k]
+    rw [hz,show z+2-1=z+1 by omega]
+    have eq : f7 (6*(z+2)^2+(z+1)+1) = 6^6 * repunit (z+2) 13 +
+        (19417216 + 98863008*z + 223263504*z^2 + 297106888*z^3 + 258976092*z^4 +
+        154795986*z^5 + 64328941*z^6 + 18367380*z^7 + 3450492*z^8 + 385344*z^9 +
+        19440*z^10) := by
+      norm_num [repunit, sum_range_succ, f7]
+      ring
+    rw [eq]; omega
+  rw [heq, ← f7_at] at hL hU
+  rcases le_or_gt (6*y) k with h | h
+  · exact (not_le_of_gt hL) (mono_f7 h)
+  · exact (not_le_of_gt hU) (mono_f7 h)
+lemma no_3_11 {x y : ℕ} (hx : 1 < x) : repunit x 11 ≠ repunit y 3 := by
+  by_cases hx60 : x < 60
+  · have cert := cert11 ⟨x-2, by omega⟩
+    change separated (x-2+2) 11 3 = true at cert
+    rw [Nat.sub_add_cancel hx] at cert
+    exact separated_sound hx cert
+  intro heq
+  let a := 256*x^5+128*x^4+96*x^3+80*x^2+70*x+63
+  let b := 128*(2*y+1)
+  have hq : b^2 + 3*128^2 = 4*128^2*repunit x 11 := by
+    rw [heq]
+    norm_num [repunit, sum_range_succ, b]
+    ring
+  have hL : a^2 < b^2 := by
+    have eq : 4*128^2*repunit x 11 = a^2 + 3*128^2 +
+        (12415 + 56716*x + 50556*x^2 + 42240*x^3 + 29568*x^4) := by
+      norm_num [repunit, sum_range_succ, a]
+      ring
+    rw [← hq] at eq
+    omega
+  have hU : b^2 < (a+1)^2 := by
+    obtain ⟨z,hz⟩ : ∃ z, x=z+60 := ⟨x-60,by omega⟩
+    have eq : (a+1)^2 + 3*128^2 = 4*128^2*repunit x 11 +
+        (8980479552 + 7391809504*z + 465161764*z^2 + 11355072*z^3 + 124288*z^4 +
+        512*z^5) := by
+      dsimp [a]
+      rw [hz]
+      norm_num [repunit, sum_range_succ]
+      ring
+    rw [← hq] at eq
+    omega
+  rcases le_or_gt b a with h | h
+  · exact (not_le_of_gt hL) (Nat.pow_le_pow_left h _)
+  · exact (not_le_of_gt hU) (Nat.pow_le_pow_left h _)
+lemma no_5_19 {x q : ℕ} (hx : 1 < x) (heq : repunit x 19 = q) :
+    ¬ (repunit q 5).Prime := by
+  let d := x^4 + x^2 + 1 - (x^3 + x)
+  have h0 : x^3 + x < x^4+x^2 := by
+    exact Nat.add_lt_add (Nat.pow_lt_pow_right hx (by decide))
+      (by simpa using (Nat.pow_lt_pow_right hx (by decide : 1 < 2)))
+  have hd1 : 1 < d := by unfold d; omega
+  have h4 : (x : ZMod d)^4 + x^2 + 1 - (x^3 + x) = 0 := by
+    have h' := ZMod.natCast_self d
+    unfold d at h'
+    rw [Nat.cast_sub (by omega)] at h'
+    push_cast at h'
+    exact h'
+  have h5 : (x : ZMod d)^5 = -1 := by
+    linear_combination ((x : ZMod d)+1) * h4
+  have h10 : (x : ZMod d)^10 = 1 := by
+    rw [show 10=5*2 by rfl, pow_mul, h5]; norm_num
+  have hr10 : (repunit x 10 : ZMod d) = 0 := by
+    rw [show 10=5*2 by rfl, repunit_mul_length hx]
+    simp [repunit, geom_sum_two, h5]
+  have hr20 : (repunit x 20 : ZMod d) = 0 := by
+    rw [show 20=10+10 by rfl,repunit_add]
+    push_cast
+    rw [hr10, mul_zero, zero_add]
+  have hr19 : (q : ZMod d) = x^4 := by
+    have he : repunit x 20 = repunit x 19 + x^19 := sum_range_succ _ _
+    rw [he, heq] at hr20
+    push_cast at hr20
+    rw [show 19=10+5+4 by rfl, pow_add,pow_add,h10,h5,one_mul,neg_one_mul,← sub_eq_add_neg] at hr20
+    exact sub_eq_zero.mp hr20
+  have hd : d ∣ repunit q 5 := by
+    rw [← ZMod.natCast_eq_zero_iff]
+    norm_num [repunit, sum_range_succ, hr19]
+    linear_combination
+      (((x : ZMod d)^4+x^3+x^2+x+1)*(x^8-x^6+x^4-x^2+1)) * h4
+  have hq : d < q := by
+    rw [← heq]
+    have h : d < repunit x 5 := by
+      unfold d
+      simp [repunit, sum_range_succ]
+      omega
+    exact h.trans_le (repunit_mono le_rfl (by decide : 5 ≤ 19))
+  have hlt : q < repunit q 5 := by
+    apply lt_of_lt_of_le _ (repunit_mono le_rfl (by decide : 2 ≤ 5))
+    simp [repunit, geom_sum_two]
+  intro h
+  rcases h.eq_one_or_self_of_dvd d hd with he | he <;> omega
+end SpectralTargetA247838
+end File13
+
+section File14
+namespace SpectralTargetA247838
+open Finset ArithmeticFunction
+set_option maxRecDepth 2048 in
+lemma no_high_pair (hh : CyclicEstimate) {q x y m n : ℕ}
+    (hx : Rep q x m) (hy : Rep q y n) (hxy : x < y) (hn : 17 ≤ n) (hm : 23 ≤ m) :
+    False := by
+  have hnm := reversed_lengths hx hy hxy
+  have hmpr := hx.2.1
+  have hnpr := hy.2.1
+  have split : separated x m n = true → False :=
+    fun hs ↦ separated_sound hx.1.one_lt hs (hx.2.2.2.trans hy.2.2.2.symm)
+  by_cases hx2 : x = 2
+  · subst x
+    have hm119 : m < 119 := by
+      by_contra! h
+      have hM : 2^36 ≤ (2:ℕ)^m := Nat.pow_le_pow_right (by decide) (by omega)
+      have hc := pair_cap hh hx hy hxy hn hm hM (by decide : 0 < 1) (one_dvd _) (one_dvd _)
+      apply not_le_of_gt hc
+      exact (show (41:ℕ)^96 ≤ 2^(119*5-80)*1^192 by decide +kernel).trans
+        (Nat.mul_le_mul_right _ (Nat.pow_le_pow_right (by decide) (by omega)))
+    exact split (certTwo m (lengths_mem hmpr (by omega) hm119) n
+      (lengths_mem hnpr hn (by omega)) hm hnm)
+  have hx3 : 3 ≤ x := by have := hx.1.two_le; omega
+  have hM : 2^36 ≤ x^m := (show (2:ℕ)^36 ≤ 3^23 by decide).trans
+    ((Nat.pow_le_pow_left hx3 _).trans (Nat.pow_le_pow_right hx.1.pos hm))
+  have hxo := hx.1.eq_two_or_odd.resolve_left hx2
+  have hyo := hy.1.eq_two_or_odd.resolve_left (by omega)
+  have hc := pair_cap hh hx hy hxy hn hm hM (by decide : 0 < 2)
+    (Nat.dvd_of_mod_eq_zero (by omega)) (Nat.dvd_of_mod_eq_zero (by omega))
+  have gate {u v : ℕ} (h : 41^96 ≤ u^(v*5-80)*2^192) (hu : u ≤ x) (hv : v ≤ m) :
+      False := by
+    apply not_le_of_gt hc
+    exact h.trans (Nat.mul_le_mul_right _
+      ((Nat.pow_le_pow_left hu _).trans (Nat.pow_le_pow_right hx.1.pos (by omega))))
+  have hm59 : m < 59 := by
+    by_contra! h
+    exact gate (by decide) hx3 h
+  have hml := mids_mem hmpr (by omega) hm59
+  have hnl := mids_mem hnpr hn (by omega)
+  have hi : 2*((x-3)/2)+3 = x := by omega
+  by_cases hm29 : 29 ≤ m
+  · have hx32 : x < 32 := by by_contra! h; exact gate (by decide) h hm29
+    have hs := certOdd ⟨(x-3)/2, by omega⟩ m hml n hnl hm29 hnm
+    dsimp only at hs
+    rw [hi] at hs
+    exact split hs
+  have hx592 : x < 592 := by by_contra! h; exact gate (by decide) h hm
+  simp [mids] at hml hnl
+  have hm23 : m = 23 := by omega
+  have hn' : n = 17 ∨ n = 19 := by omega
+  apply split
+  rw [hm23]
+  let i : Fin 295 := ⟨(x-3)/2,by omega⟩
+  have hx' : x = 2*i.val+3 := hi.symm
+  rw [hx']
+  rcases hn' with h | h
+  · rw [h]; exact cert23lo i
+  · rw [h]; exact cert23hi i
+lemma compressed_edge {q : ℕ} {S : Finset ℕ} {f : ℕ → ℕ} (hs : ∀ p ∈ S, Rep q p (f p))
+    (a b : ℕ) (h : ∀ {x y}, 1 < x → repunit x b ≠ repunit y a) :
+    ∃ c : ℕ, ∀ p ∈ S, f p = a ∨ f p = b → f p = c := by
+  by_cases hex : ∃ y ∈ S, f y = a
+  · obtain ⟨y,hy,hyf⟩ := hex
+    refine ⟨a, ?_⟩
+    intro x hx h'
+    rcases h' with ha | hb
+    · exact ha
+    exfalso
+    apply h (x := x) (y := y) (hs x hx).1.one_lt
+    rw [← hb, ← hyf, (hs x hx).2.2.2, (hs y hy).2.2.2]
+  refine ⟨b, ?_⟩
+  intro x hx h'
+  exact h'.resolve_left (fun he ↦ hex ⟨x,hx,he⟩)
+lemma pair_forced (hh : CyclicEstimate) {q e : ℕ} (S : Finset ℕ) (f : ℕ → ℕ)
+    (hs : ∀ p ∈ S, Rep q p (f p)) (hcard : S.card = e) (he : 4 ≤ e)
+    (hep : (e+1).Prime) (h5 : e = 4 → ∀ p ∈ S, f p ≠ 5)
+    (hr : (repunit q (e+1)).Prime) : False := by
+  obtain ⟨a,ha⟩ := compressed_edge hs 3 11 no_3_11
+  obtain ⟨b,hb⟩ := compressed_edge hs 7 13 no_7_13
+  have h19 : e = 4 → ∀ p ∈ S, f p ≠ 19 := by
+    intro he4 p hp h
+    have hrep := (hs p hp).2.2.2
+    rw [h] at hrep
+    rw [he4] at hr
+    exact no_5_19 (hs p hp).1.one_lt hrep hr
+  have he6 : e = 4 ∨ 6 ≤ e := by have := hep.eq_two_or_odd; omega
+  have him : (S.image f).card = e := by
+    refine Eq.trans (card_image_iff.mpr ?_) hcard
+    intro x hx y hy heq
+    change f x = f y at heq
+    rcases lt_trichotomy x y with h | h | h
+    · have := reversed_lengths (hs x hx) (hs y hy) h
+      omega
+    · exact h
+    · have := reversed_lengths (hs y hy) (hs x hx) h
+      omega
+  let W : Finset ℕ := if e = 4 then {a,b} else {5,a,b}
+  let Z := if e = 4 then insert 17 W else insert 19 (insert 17 W)
+  have hab : ({a,b} : Finset ℕ).card ≤ 2 := (card_insert_le _ _).trans (by simp)
+  have hW : W.card + 2 ≤ e := by
+    unfold W
+    split
+    · omega
+    · have := card_insert_le 5 ({a,b} : Finset ℕ); omega
+  have hZ : Z.card < e := by
+    unfold Z
+    split
+    · have := card_insert_le 17 W; omega
+    · have h1 := card_insert_le 17 W
+      have h2 := card_insert_le 19 (insert 17 W)
+      have h3 := card_insert_le 5 ({a,b} : Finset ℕ)
+      have h4 : W.card ≤ 3 := by unfold W; split <;> omega
+      omega
+  have low (p) (hp : p ∈ S) (hl : f p < 23) :
+      f p ∈ W ∨ f p = 17 ∨ (f p = 19 ∧ e ≠ 4) := by
+    have hall : ∀ d : Fin 23, d.val.Prime → 3 ≤ d.val →
+        d.val = 3 ∨ d.val = 5 ∨ d.val = 7 ∨ d.val = 11 ∨
+        d.val = 13 ∨ d.val = 17 ∨ d.val = 19 := by decide +kernel
+    have hh' := hall ⟨f p,hl⟩ (hs p hp).2.1 (hs p hp).2.2.1
+    dsimp only at hh'
+    have a' := ha p hp
+    have b' := hb p hp
+    have h5' := fun h ↦ h5 h p hp
+    have h19' := fun h ↦ h19 h p hp
+    unfold W
+    split <;> simp only [mem_insert,mem_singleton] <;> omega
+  have hex : ∃ x ∈ S, 23 ≤ f x := by
+    by_contra! h
+    have sub : S.image f ⊆ Z := by
+      intro d hd
+      obtain ⟨p,hp,rfl⟩ := mem_image.mp hd
+      have ht := low p hp (h p hp)
+      unfold Z
+      split <;> simp only [mem_insert] <;> tauto
+    have := card_le_card sub
+    omega
+  obtain ⟨x,hx,hx23⟩ := hex
+  have hex' : ∃ y ∈ S, y ≠ x ∧ 17 ≤ f y := by
+    by_contra! h
+    have sub : S.image f ⊆ insert (f x) W := by
+      intro d hd
+      obtain ⟨p,hp,rfl⟩ := mem_image.mp hd
+      rw [mem_insert]
+      by_cases hp' : p = x
+      · exact .inl (congrArg f hp')
+      · have hf := h p hp hp'
+        exact .inr ((low p hp (by omega)).resolve_right (by omega))
+    have := (card_le_card sub).trans (card_insert_le _ _)
+    omega
+  obtain ⟨y,hy,hyx,hy17⟩ := hex'
+  rcases lt_or_gt_of_ne hyx with h | h
+  · have := reversed_lengths (hs y hy) (hs x hx) h
+    exact no_high_pair hh (hs y hy) (hs x hx) h (by omega) (by omega)
+  · exact no_high_pair hh (hs x hx) (hs y hy) h hy17 hx23
+theorem stronger (hh : CyclicEstimate) (hsmall : Residual) :
+    ∀ k : ℕ, 0 < k → (sigma 1 (sigma 1 k)).Prime →
+    (∃ S : Finset ℕ, (∀ p ∈ S, IsMersennePrime p) ∧ k = ∏ p ∈ S, p) ∧
+      IsMersennePrime (sigma 1 (sigma 1 k)) := by
+  intro k hk hr
+  obtain ⟨q,e,hq,he,hs⟩ := prime_pow_of_sigma_prime hr
+  by_cases hq2 : q = 2
+  · subst q
+    refine ⟨pow_two_case k e hk hs, hr, e+1, ?_⟩
+    rw [hs]
+    have := sigma_two_pow e
+    omega
+  exfalso
+  have hodd := hq.eq_two_or_odd'.resolve_left hq2
+  rw [hs] at hr
+  have he2 : 2 ≤ e := by
+    by_contra! h
+    rw [show e = 1 by omega, sigma_one_apply_prime_pow hq, geom_sum_two] at hr
+    have hd := (hodd.add_odd odd_one).two_dvd
+    have := hq.two_le
+    rcases hr.eq_one_or_self_of_dvd 2 hd with h' | h' <;> omega
+  obtain ⟨he4,hcard,hall⟩ :=
+    representations hk hq hodd he2 hs hr (simple_of_cyclic hh hsmall hq)
+  obtain ⟨hep,hcop⟩ := output_length hq he2 hr
+  rw [sigma_one_apply_prime_pow hq] at hr
+  apply pair_forced hh k.primeFactors (fun p ↦ k.factorization p + 1)
+    hall hcard he4 hep _ hr
+  intro heq p hp h
+  obtain ⟨_,_,_,hd⟩ := factor_data hk hq hodd hs hp
+  apply (hep.coprime_iff_not_dvd.mp hcop)
+  change k.factorization p + 1 = 5 at h
+  rw [heq]
+  rw [h] at hd
+  exact hd
+end SpectralTargetA247838
+end File14
+
+section File15
+namespace SpectralTargetA247838
+open OAI.NumberTheory.Beal OAI.NumberTheory.Beal.Cyclic
+open OAI.NumberTheory.Beal.Cyclic.Fiber Real
+open ArithmeticFunction (sigma)
+lemma archimedean {X Y : ℤ} {x y H : ℕ}
+    (hx : 0 < x) (hy : 0 < y) (ex : X.natAbs = x) (ey : Y.natAbs = y)
+    (hX : x ≤ H) (hY : y ≤ H) :
+    six.arch (X : ℂ) (Y : ℂ) ≤ 1/3 * log H + log 2 := by
+  have hnx : ‖(X : ℂ)‖ = (x:ℝ) := by rw [← ex]; simp
+  have hny : ‖(Y : ℂ)‖ = (y:ℝ) := by rw [← ey]; simp
+  have hd : (2:ℝ) / six.d = 1/3 := by
+    norm_num [d,k,s,Shape.n,show six ≠ four by decide, show six ≠ three by decide]
+  have hh : 0 < (H:ℝ) := by exact_mod_cast (hx.trans_le hX)
+  rw [arch, hnx, hny, hd]
+  calc
+    _ ≤ log ((H:ℝ)^((1:ℝ)/3) + (H:ℝ)^((1:ℝ)/3)) := by gcongr
+    _ = _ := by
+      rw [← two_mul, log_mul (by norm_num) (by positivity), log_rpow hh, add_comm]
+lemma signed_estimate (g : Global Shape.Local) {X Y : ℤ} {x y H D u a t b : ℕ} {M j : ℝ}
+    (hx : 0 < x) (hy : 0 < y) (hu : 0 < u) (ht : 0 < t)
+    (ha : 6 ≤ a) (hcop : x.Coprime y) (hprod : x*y = D*u^a)
+    (ex : X.natAbs = x) (ey : Y.natAbs = y) (hxy : X ≠ Y)
+    (hX : x ≤ H) (hY : y ≤ H) (hh : 2^36 ≤ H)
+    (hdiv : t^b ∣ (X-Y).natAbs) (hm : M ≤ (b : ℝ)) (hj : 0 ≤ j)
+    (hv : six.Valid M j) :
+    j * log ((t^b : ℕ) : ℝ) - 5/6 * log D ≤ 1/3 * log H + log 2 + 3.01 := by
+  let A : ℝ := 1/3 * log H + log 2
+  let U : Unit → Qbar := fun _ ↦ X
+  let V : Unit → Qbar := fun _ ↦ Y
+  have hf : six.Family U V := by
+    have hX' : X ≠ 0 := by omega
+    have hY' : Y ≠ 0 := by omega
+    refine ⟨fun _ ↦ Int.cast_ne_zero.mpr hX', fun _ ↦ Int.cast_ne_zero.mpr hY',
+      fun _ ↦ Int.cast_injective.ne hxy, ?_, ?_⟩
+    · exact fun h ↦ False.elim ((show six ≠ three by decide) h)
+    · intro σ i
+      exact ⟨i,by simp [U,V]⟩
+  have hA : 9 ≤ A := by
+    have hlow : (2:ℝ)^36 ≤ H := by exact_mod_cast hh
+    have he := log_le_log (by positivity) hlow
+    rw [log_pow] at he
+    norm_num at he
+    unfold A
+    linarith only [he, log_two_gt_d9]
+  have hat (σ : Qbar →+* ℂ) (i : Unit) : six.arch (σ (U i)) (σ (V i)) ≤ A := by
+    simp only [U,V,map_intCast]
+    exact archimedean hx hy ex ey hX hY
+  have hsum := ((HasPrimeSum.factorization (t^b)).const_mul j).sub
+    ((HasPrimeSum.factorization D).const_mul (5/6))
+  refine (Fiber.relaxed_bound g hv hf hsum hA hat ?_).trans (add_le_add le_rfl ?_)
+  · intro p σ
+    refine ⟨fun _ ↦ j * ((t^b).factorization p.val : ℝ) -
+      5/6 * (D.factorization p.val : ℝ), ?_, ?_⟩
+    · intro i
+      simp only [U,V,map_intCast]
+      exact prime_test hx hy hu ht ha hcop hprod ex ey hxy hdiv hm hj
+    · simp
+  · simpa using expense_bound
+lemma to_power {B D H w : ℕ} {j : ℝ}
+    (hB : 0 < B) (hD : 0 < D) (hH : 0 < H) (hw : (w : ℝ) = 120*j)
+    (h : j * log B - 5/6 * log D ≤ 1/3 * log H + log 2 + 3.01) :
+    B^w < 41^120 * H^40 * D^100 := by
+  have hr : (B:ℝ)^w < 41^120 * (H:ℝ)^40 * (D:ℝ)^100 := by
+    apply (log_lt_log_iff (by positivity) (by positivity)).mp
+    rw [log_mul (by positivity) (by positivity), log_mul (by positivity) (by positivity),
+      log_pow, log_pow, log_pow, log_pow, hw]
+    push_cast
+    linarith only [h, log41_bound]
+  exact_mod_cast hr
+theorem cyclic_of_global (g : Global Shape.Local) : CyclicEstimate := by
+  intro x y H D u a t b hx hy hcop hX hY hlarge hu ht ha hb hprod hd
+  have hd0 : D ≠ 0 := by
+    intro h
+    rw [h, zero_mul] at hprod
+    exact (Nat.mul_pos hx hy).ne' hprod
+  have hH0 : 0 < H := hx.trans_le hX
+  have hB0 := pow_pos ht.pos b
+  obtain ⟨X,Y,ex,ey,hxy,hdiv⟩ : ∃ X Y : ℤ, X.natAbs = x ∧ Y.natAbs = y ∧
+      X ≠ Y ∧ t^b ∣ (X-Y).natAbs := by
+    rcases hd with hd | ⟨hlt,hd⟩
+    · refine ⟨x,-(y:ℤ),by simp,by simp,by omega,?_⟩
+      rwa [show ((x:ℤ) - -(y:ℤ)).natAbs = x+y by omega]
+    · refine ⟨x,y,by simp,by simp,by omega,?_⟩
+      rwa [show ((x:ℤ) - (y:ℤ)).natAbs = y-x by omega]
+  split
+  · apply to_power (j := 11/24) hB0 (Nat.pos_of_ne_zero hd0) hH0 (by norm_num)
+    exact signed_estimate g hx hy hu.pos ht.pos ha hcop hprod ex ey hxy hX hY hlarge
+      hdiv (by exact_mod_cast (show 12 ≤ b by assumption)) (by norm_num) rate_twelve
+  · apply to_power (j := 2/5) hB0 (Nat.pos_of_ne_zero hd0) hH0 (by norm_num)
+    exact signed_estimate g hx hy hu.pos ht.pos ha hcop hprod ex ey hxy hX hY hlarge
+      hdiv (by exact_mod_cast hb) (by norm_num) rate_three
+theorem of_global (g : Global Shape.Local) (small : Residual) :
+    ∀ k : ℕ, 0 < k → (sigma 1 (sigma 1 k)).Prime →
+    (∃ S : Finset ℕ, (∀ p ∈ S, IsMersennePrime p) ∧ k = ∏ p ∈ S, p) ∧
+      IsMersennePrime (sigma 1 (sigma 1 k)) :=
+  stronger (cyclic_of_global g) small
+end SpectralTargetA247838
+end File15
+
+section File16
+namespace SpectralTargetA247838
+open OAI.NumberTheory.Beal OAI.NumberTheory.Beal.Cyclic
+open OAI.NumberTheory.Beal.Cyclic.Fiber Real
+lemma rate_five : six.Valid 5 (11/25) := by
+  apply valid_of (w := 0.97979) <;> norm_num
+lemma rate_eleven : six.Valid 11 (23/50) := by
+  apply valid_of (w := 0.99585) <;> norm_num
+lemma reduced_cap (g : Global Shape.Local) {p n q b u j : ℕ} {M : ℝ}
+    (hp : p.Prime) (hq : q.Prime) (hn : 7 ≤ n)
+    (he : repunit p n = q^b) (hu : 0 < u) (hju : u ≤ j)
+    (hsub : j ≤ (j-u)*n) (hsmall : (2^36:ℕ)^(j-u) ≤ 41^(3*u))
+    (hm : M ≤ (b : ℝ)) (hv : six.Valid M ((j:ℝ)/(3*u))) :
+    p^((j-u)*n-j) < 41^(3*u) := by
+  by_cases hh : 2^36 ≤ p^n
+  · have hd : q^b ∣ p^n-1 := by
+      rw [← he, ← geom_sum_mul_of_one_le hp.one_lt.le]
+      exact dvd_mul_right _ _
+    have h := signed_estimate g (X := (1:ℤ)) (Y := (p^n:ℕ)) (D := 1)
+      (H := p^n) (x := 1) (y := p^n)
+      (by decide) (by omega) hp.pos hq.pos (show 6 ≤ n by omega) (by simp)
+      rfl (by simp) (by simp) (by omega) (by omega) le_rfl hh
+      (show q^b ∣ _ by rwa [show ((1:ℤ)- (p^n:ℕ)).natAbs = p^n-1 by omega])
+      hm (by positivity) hv
+    have hpow := pred_pow_lt hp.one_lt (show 1 < n by omega)
+    rw [he] at hpow
+    have hp0 := hp.pos
+    have hpLog := log_lt_log (by positivity : (0:ℝ) < (p:ℝ)^(n-1))
+      (show (p:ℝ)^(n-1) < (↑(q^b:ℕ):ℝ) by exact_mod_cast hpow)
+    rw [log_pow,Nat.cast_sub (by omega),Nat.cast_one] at hpLog
+    rw [Nat.cast_one,log_one,mul_zero,sub_zero,Nat.cast_pow p n, log_pow] at h
+    have hem := (div_mul_eq_mul_div (j:ℝ) (3*u) (log (↑(q^b:ℕ):ℝ))) ▸ h
+    have hmul := (div_le_iff₀ (by positivity : 0 < (3:ℝ)*u)).mp hem
+    have hr : (p:ℝ)^((j-u)*n-j) < 41^(3*u) := by
+      apply (log_lt_log_iff (by positivity) (by positivity)).mp
+      rw [log_pow, log_pow, Nat.cast_sub hsub, Nat.cast_mul, Nat.cast_sub hju]
+      push_cast
+      linarith only [hmul,mul_le_mul_of_nonneg_left hpLog.le (Nat.cast_nonneg (α := ℝ) j),
+        mul_lt_mul_of_pos_right log41_bound (show 0 < (u:ℝ) by positivity)]
+    exact_mod_cast hr
+  · calc
+      _ ≤ p^((j-u)*n) := Nat.pow_le_pow_right hp.pos (Nat.sub_le _ _)
+      _ = (p^n)^(j-u) := by rw [← pow_mul,Nat.mul_comm]
+      _ < (2^36)^(j-u) := Nat.pow_lt_pow_left (by omega) (by by_contra h; rw [h,zero_mul] at hsub; omega)
+      _ ≤ _ := hsmall
+theorem cap_three (g : Global Shape.Local) {p n q : ℕ}
+    (hp : p.Prime) (hq : q.Prime) (hn : 7 ≤ n)
+    (he : repunit p n = q^3) : p^(n-6) < 41^15 := by
+  simpa only [show ((6:ℕ)-5)=1 by decide,one_mul] using
+    (reduced_cap g (u:=5) (j:=6) (M:=3) hp hq hn he (by decide) (by decide)
+    (by omega) (by decide +kernel) (by norm_num) (by norm_num; exact rate_three))
+theorem cap_five (g : Global Shape.Local) {p n q b : ℕ}
+    (hp : p.Prime) (hq : q.Prime) (hn : 7 ≤ n) (hb : 5 ≤ b)
+    (he : repunit p n = q^b) : p^(8*n-33) < 41^75 :=
+  reduced_cap g (u:=25) (j:=33) (M:=5) hp hq hn he (by decide) (by decide)
+    (by omega) (by decide +kernel) (by exact_mod_cast hb) (by norm_num; exact rate_five)
+theorem cap_eleven (g : Global Shape.Local) {p q b : ℕ}
+    (hp : p.Prime) (hq : q.Prime) (hb : 11 ≤ b)
+    (he : repunit p 7 = q^b) : p^64 < 41^150 :=
+  reduced_cap g (u:=50) (j:=69) (M:=11) hp hq (by decide) he (by decide) (by decide)
+    (by decide) (by decide +kernel) (by exact_mod_cast hb) (by norm_num; exact rate_eleven)
+end SpectralTargetA247838
+end File16
+
+section File17
+namespace SpectralTargetA247838
+open OAI.NumberTheory.Beal.Cyclic
+private lemma odd_pow_add_one_factor {q : ℕ} (hq : Odd q) (b : ℕ) :
+    ∃ r : ℕ, Odd r ∧ q ^ (2 * b + 1) + 1 = (q + 1) * r := by
+  induction b with
+  | zero => exact ⟨1, odd_one, by simp⟩
+  | succ b ih =>
+    obtain ⟨r, hr, he⟩ := ih
+    have hminus : Even (q - 1) := by
+      obtain ⟨a, ha⟩ := hq
+      refine ⟨a, ?_⟩
+      omega
+    refine ⟨q ^ (2 * b + 1) * (q - 1) + r, (hminus.mul_left _).add_odd hr, ?_⟩
+    obtain ⟨a, ha⟩ : ∃ a, q = a + 1 := ⟨q-1, by have := hq.pos; omega⟩
+    calc
+      q ^ (2 * (b+1) + 1) + 1 =
+          q ^ (2 * b + 1) * ((q + 1) * (q - 1)) + (q ^ (2 * b + 1) + 1) := by
+        rw [show 2 * (b+1) + 1 = (2*b+1) + 2 by omega, pow_add]
+        simp [ha]
+        ring
+      _ = _ := by rw [he]; ring
+private lemma mersenne_power_exponent_one {q b d : ℕ} (hq : 1 < q) (ho : Odd q)
+    (hd : 2 ≤ d) (h : q ^ b + 1 = 2 ^ d) : b = 1 := by
+  rcases Nat.even_or_odd b with he | ho'
+  · exfalso
+    obtain ⟨u, hu⟩ := he
+    have hmod : (q : ZMod 4)^2 = 1 := by
+      obtain ⟨i, hi⟩ := ho
+      have hqeq : (q : ZMod 4) = 2 * (i : ZMod 4) + 1 := by
+        simpa using congrArg (fun z : ℕ => (z : ZMod 4)) hi
+      rw [hqeq]
+      calc
+        ((2 : ZMod 4) * i + 1) ^ 2 = 1 + 4 * ((i : ZMod 4) ^ 2 + i) := by ring
+        _ = 1 := by rw [show (4 : ZMod 4) = 0 by decide, zero_mul, add_zero]
+    have hh := congrArg (fun n : ℕ => (n : ZMod 4)) h
+    push_cast at hh
+    have hright : (2 : ZMod 4)^d = 0 := by
+      rw [show d = 2 + (d - 2) by omega, pow_add, show (2 : ZMod 4)^2 = 0 by decide, zero_mul]
+    rw [hright, show b = 2*u by omega, pow_mul, hmod, one_pow] at hh
+    exact (show (1 : ZMod 4) + 1 ≠ 0 by decide) hh
+  · obtain ⟨u, hu⟩ := ho'
+    obtain ⟨r, hr, hre⟩ := odd_pow_add_one_factor ho u
+    rw [hu, hre] at h
+    obtain ⟨v, hv, hrv⟩ :=
+      (Nat.dvd_prime_pow Nat.prime_two).mp (h ▸ dvd_mul_left r (q+1))
+    have : v = 0 := by
+      by_contra hv0
+      exact hr.not_two_dvd_nat (hrv ▸ dvd_pow_self 2 hv0)
+    rw [this, pow_zero] at hrv
+    have hqp : q ^ b = q := by
+      rw [← hu, hrv, mul_one] at hre
+      omega
+    exact Nat.pow_right_injective hq (by simpa using hqp)
+lemma odd_q {p n q b : ℕ} (hp : p.Prime) (hq : q.Prime) (hn : 3 ≤ n)
+    (he : repunit p n = q^b) : Odd q := by
+  apply hq.eq_two_or_odd'.resolve_left
+  intro h
+  subst q
+  rw [show n = n-2+2 by omega] at he
+  have := A247838_key hp.one_lt he
+  omega
+lemma odd_p {p n q b : ℕ} (hp : p.Prime) (hq : q.Prime) (hn : 3 ≤ n)
+    (hb : 3 ≤ b) (he : repunit p n = q^b) : p%2 = 1 := by
+  apply hp.eq_two_or_odd.resolve_left
+  intro h
+  subst p
+  have hr := repunit_identity (n:=n) hp.one_lt
+  rw [he,show (2:ℕ)-1=1 by decide,mul_one] at hr
+  have := mersenne_power_exponent_one hq.one_lt (odd_q hp hq hn he)
+    (show 2 ≤ n by omega) (by omega : q^b+1=2^n)
+  omega
+lemma no_aligned {p n q b : ℕ} (hp : p.Prime) (hq : q.Prime) (hn : n.Prime)
+    (hn3 : 3 ≤ n) (hb : 3 ≤ b) (he : repunit p n = q^b) : ¬ n ∣ b := by
+  intro hd
+  have hdq := (repunit_dvd_pow_order hq (odd_q hp hq hn3 he) hp.one_lt hn.one_lt
+    (show repunit p n ∣ q^b by rw [he])).2.2
+  obtain ⟨k,hk⟩ := hd
+  have hk' : 0 < k := Nat.pos_of_ne_zero (by intro h; rw [h,mul_zero] at hk; omega)
+  have hqk : 1 < q^k := one_lt_pow₀ hq.one_lt hk'.ne'
+  have he' := he
+  rw [hk,Nat.mul_comm n k,pow_mul] at he'
+  have horder := order_large hp hn hn.two_le le_rfl hqk he'
+  have hp1 : (p : ZMod n) = 1 := by
+    have h := (ZMod.natCast_eq_zero_iff _ _).mpr horder
+    rw [Nat.cast_sub hp.one_lt.le,Nat.cast_one] at h
+    exact sub_eq_zero.mp h
+  have hdiv : n ∣ q^b := by
+    rw [← he,← ZMod.natCast_eq_zero_iff]
+    simp [repunit,hp1]
+  have h := (Nat.prime_dvd_prime_iff_eq hn hq).mp (hn.dvd_of_dvd_pow hdiv)
+  have := Nat.le_of_dvd (show 0 < q-1 by have := hq.one_lt; omega) hdq
+  omega
+lemma limit_base {p n K t w : ℕ} (hp : 0 < p) (h : p^n < K)
+    (ht : K ≤ t^w) (hw : w ≤ n) : p < t := by
+  by_contra! h'
+  exact (not_le_of_gt h) (ht.trans
+    ((Nat.pow_le_pow_left h' _).trans (Nat.pow_le_pow_right hp hw)))
+lemma limit_exp {p n K t w : ℕ} (hp : 0 < p) (h : p^n < K)
+    (ht : K ≤ t^w) (hw : t ≤ p) : n < w := by
+  by_contra! h'
+  exact (not_le_of_gt (limit_base hp h ht h')) hw
+theorem no_cubes_long (g : Global Shape.Local) {p n q : ℕ} (hp : p.Prime) (hq : q.Prime)
+    (hn : n.Prime) (hl : 11 ≤ n) : repunit p n ≠ q^3 := by
+  intro he
+  have h := cap_three g hp hq (by omega) he
+  have hbound := limit_exp hp.pos h (show 41^15 ≤ (2:ℕ)^83 by decide) hp.two_le
+  by_cases h11 : n=11
+  · subst n
+    exact no_cube_eleven hp (limit_base hp.pos h (w := 5) (by decide) (by decide)) he
+  by_cases h13 : n=13
+  · subst n
+    exact no_cube_thirteen hp (limit_base hp.pos h (w := 7) (by decide) (by decide)) he
+  have hc : ∀ i : Fin 89, i.val.Prime → 11 ≤ i.val → i.val ≠ 11 → i.val ≠ 13 →
+      17 ≤ i.val ∧ i.val ∈ primes17 := by decide +kernel
+  obtain ⟨h17,hs⟩ := hc ⟨n,by omega⟩ hn hl h11 h13
+  change 17 ≤ n at h17
+  have hlim : p < 159 := limit_base hp.pos h (w := 11) (by decide) (by omega)
+  have h' := cube17cert n hs ⟨p-2, by omega⟩
+  dsimp only at h'
+  rw [Nat.sub_add_cancel hp.two_le] at h'
+  exact gap_sound hp.one_lt (h' h) q he
+theorem no_mids_long (g : Global Shape.Local) {p n q b : ℕ} (hp : p.Prime) (hq : q.Prime)
+    (hn : n.Prime) (hl : 11 ≤ n) (ho : Odd b) (hb : 5 ≤ b) : repunit p n ≠ q^b := by
+  intro he
+  have h := cap_five g hp hq (by omega) hb he
+  have hbound := limit_exp hp.pos h (show 41^75 ≤ (2:ℕ)^439 by decide +kernel) hp.two_le
+  have hlim : p < 159 := limit_base hp.pos h (w := 55) (by decide) (by omega)
+  have hdq := (repunit_dvd_pow_order hq (odd_q hp hq (by omega) he) hp.one_lt hn.one_lt
+    (show repunit p n ∣ q^b by rw [he])).2.2
+  have hq12 : 12 ≤ q := by
+    have := Nat.le_of_dvd (show 0 < q-1 by have := hq.one_lt; omega) hdq
+    omega
+  have hb23 : b < 23 := by
+    by_contra! h'
+    have hs : (12^23:ℕ)^8 < 41^75 * 159^33 := by
+      calc
+        _ ≤ (q^b)^8 := Nat.pow_le_pow_left ((Nat.pow_le_pow_left hq12 _).trans
+          (Nat.pow_le_pow_right hq.pos h')) _
+        _ < (p^n)^8 := Nat.pow_lt_pow_left (value_small hp.one_lt he).1 (by decide)
+        _ = p^(8*n-33) * p^33 := by
+          rw [← pow_mul,Nat.mul_comm n 8,← pow_add,Nat.sub_add_cancel (by omega)]
+        _ ≤ _ := Nat.mul_le_mul h.le (Nat.pow_le_pow_left hlim.le _)
+    exact (by decide +kernel : ¬ (12^23:ℕ)^8 < 41^75 * 159^33) hs
+  have hc : ∀ i : Fin 59, i.val.Prime → 11 ≤ i.val → i.val ∈ primes11 := by decide +kernel
+  have hc' : ∀ i : Fin 23, i.val%2=1 → 5 ≤ i.val → i.val ∈ odds5 := by decide +kernel
+  have hodd := odd_p hp hq (by omega) (by omega) he
+  have h' := mids11cert ⟨(p-3)/2,by omega⟩ n (hc ⟨n,by omega⟩ hn hl)
+  dsimp only at h'
+  rw [show 2*((p-3)/2)+3=p by have := hp.two_le; omega] at h'
+  exact gap_sound hp.one_lt (h' h b (hc' ⟨b,hb23⟩ (Nat.odd_iff.mp ho) hb)) q he
+end SpectralTargetA247838
+end File17
+
+section File18
+namespace SpectralTargetA247838
+open OAI.NumberTheory.Beal.Cyclic
+theorem no_five_seven (g : Global Shape.Local) {p q : ℕ} (hp : p.Prime) (hq : q.Prime) :
+    repunit p 7 ≠ q^5 := by
+  intro he
+  have h := cap_five g hp hq (by decide) (by decide) he
+  have hlim : p < 181585 := limit_base hp.pos h (w := 23) (by decide) (by decide)
+  by_cases h20 : p < 20
+  · have h' := (smallcert ⟨p-2,by have := hp.two_le; omega⟩).2.2
+    dsimp only at h'
+    rw [Nat.sub_add_cancel hp.two_le] at h'
+    exact gap_sound hp.one_lt h' q he
+  have hsize : 5*q ≤ p^2 := by
+    by_contra! hs
+    have hle : (5*q)^5 ≤ (p^2)^5 := calc
+      _ = 5^5*q^5 := by rw [mul_pow]
+      _ ≤ 5^5*(2*p^6) := Nat.mul_le_mul_left _ (value_small hp.one_lt he).2
+      _ = 6250*p^6 := by ring
+      _ ≤ p^4*p^6 := Nat.mul_le_mul_right _ ((show (6250:ℕ) ≤ 20^4 by decide).trans
+        (Nat.pow_le_pow_left (by omega) _))
+      _ = _ := by ring
+    exact (not_le_of_gt (Nat.pow_lt_pow_left hs (by decide))) hle
+  have horder := base_order hp (by decide) (by decide) he
+    (not_one hp (by decide) (by decide) hq.one_lt he hsize)
+  have h25 := residue (by decide : 0 < 25) (by decide) (s := [0,1,3,7,8,13,18,23,24])
+    (by unfold allowed; decide +kernel) he
+  have h11 := residue (by decide : 0 < 11) (by decide) (s := [0,7,9,10])
+    (by unfold allowed; decide +kernel) he
+  have h31 := residue (by decide : 0 < 31) (by decide)
+    (s := [0,4,5,6,9,11,13,14,15,18,25,26,30])
+    (by unfold allowed; decide +kernel) he
+  simp only [List.mem_cons,List.not_mem_nil,or_false] at h25 h11
+  have h25' : p%25=1 := by omega
+  have hh11 := h11.resolve_left (nonzero_mod hp (by decide) (by omega))
+  have ho := hp.eq_two_or_odd.resolve_left (by omega)
+  have cert : ∀ i : Fin 550, i.val%25=1 → (i.val%11=7 ∨ i.val%11=9 ∨ i.val%11=10) →
+      i.val%2=1 → i.val ∈ ([51,251,351] : List ℕ) := by decide +kernel
+  have hr : p%550 ∈ ([51,251,351] : List ℕ) := by
+    apply cert ⟨p%550, Nat.mod_lt _ (by decide)⟩ <;> dsimp only
+    · rwa [Nat.mod_mod_of_dvd _ (by decide : 25 ∣ 550)]
+    · rwa [Nat.mod_mod_of_dvd _ (by decide : 11 ∣ 550)]
+    · rwa [Nat.mod_mod_of_dvd _ (by decide : 2 ∣ 550)]
+  have hs := five7cert ⟨p/550,by omega⟩ _ hr
+  dsimp only at hs
+  rw [show 550*(p/550)+p%550=p by omega] at hs
+  exact gap_sound hp.one_lt (hs h31) q he
+theorem no_higher_seven (g : Global Shape.Local) {p q b : ℕ} (hp : p.Prime)
+    (hq : q.Prime) (ho : Odd b) (hb : 11 ≤ b) : repunit p 7 ≠ q^b := by
+  intro he
+  have h := cap_eleven g hp hq hb he
+  have hlim : p < 6026 := limit_base hp.pos h (w := 64) (by decide) (by decide)
+  have hdq := (repunit_dvd_pow_order hq (odd_q hp hq (by decide) he) hp.one_lt
+    (by decide) (show repunit p 7 ∣ q^b by rw [he])).2.2
+  have hq29 : 29 ≤ q := by
+    by_contra! h'
+    have hh : ∀ i : Fin 29, i.val.Prime → 7 ∣ i.val-1 → False := by decide +kernel
+    exact hh ⟨q,h'⟩ hq hdq
+  have hb16 : b < 16 := by
+    by_contra! h'
+    have hh : (29:ℕ)^16 ≤ 2*6026^6 := calc
+      _ ≤ q^b := (Nat.pow_le_pow_left hq29 _).trans (Nat.pow_le_pow_right hq.pos h')
+      _ ≤ 2*p^6 := (value_small hp.one_lt he).2
+      _ ≤ _ := Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hlim.le _)
+    exact (by decide : ¬ (29:ℕ)^16 ≤ 2*6026^6) hh
+  have hob := Nat.odd_iff.mp ho
+  by_cases h15 : b=15
+  · subst b
+    exact no_cube_seven (q:=q^5) hp.one_lt (by rw [he,←pow_mul])
+  have hcases : b=11 ∨ b=13 := by omega
+  have hpr : b.Prime := by rcases hcases with rfl|rfl <;> decide
+  have horder := order_large hp hpr (by decide) (by omega) hq.one_lt he
+  have hop := odd_p hp hq (by decide) (by omega) he
+  have hl := hp.two_le
+  obtain ⟨i,hil,hi⟩ : ∃ i < 274, p = 2*b*(i+1)+1 := by
+    refine ⟨(p-1)/(2*b)-1, ?_, ?_⟩ <;> rcases hcases with rfl|rfl <;> omega
+  have h' := higher7cert b (by simpa using hcases) ⟨i,hil⟩
+  dsimp only at h'
+  rw [← hi] at h'
+  exact gap_sound hp.one_lt h' q he
+theorem no_seven (g : Global Shape.Local) {p q b : ℕ} (hp : p.Prime)
+    (hq : q.Prime) (ho : Odd b) (hb : 3 ≤ b) : repunit p 7 ≠ q^b := by
+  by_cases h : 11 ≤ b
+  · exact no_higher_seven g hp hq ho h
+  have hcases : b=3 ∨ b=5 ∨ b=7 ∨ b=9 := by have := Nat.odd_iff.mp ho; omega
+  rcases hcases with rfl|rfl|rfl|rfl
+  · exact no_cube_seven hp.one_lt
+  · exact no_five_seven g hp hq
+  · exact fun he ↦ no_aligned hp hq (by decide) (by decide) (by decide) he dvd_rfl
+  · exact fun he ↦ no_cube_seven (q:=q^3) hp.one_lt (by rw [he,←pow_mul])
+end SpectralTargetA247838
+end File18
+
+section File19
+namespace SpectralTargetA247838
+open ArithmeticFunction OAI.NumberTheory.Beal.Cyclic OAI.NumberTheory.Beal.Spectral
+theorem of_spectral (hs : SpectralInequality) (small : Residual) :
+    ∀ k : ℕ, 0 < k → (sigma 1 (sigma 1 k)).Prime →
+    (∃ S : Finset ℕ, (∀ p ∈ S, IsMersennePrime p) ∧ k = ∏ p ∈ S, p) ∧
+      IsMersennePrime (sigma 1 (sigma 1 k)) :=
+  of_global (global_of_spectral hs localBridge) small
+end SpectralTargetA247838
+end File19
+
+section File20
+namespace SpectralTargetA247838
+open ArithmeticFunction OAI.NumberTheory.Beal.Cyclic OAI.NumberTheory.Beal.Spectral
+def Tiny : Prop := ∀ p n q k r : ℕ, p.Prime → Odd p → (n=3 ∨ n=5) → q.Prime → n ∣ q-1 →
+    0 < k → r.Prime → n < r → r ∣ p-1 → repunit p n ≠ (q^k)^r
+theorem no_short (hTiny : Tiny) {p n q b : ℕ} (hp : p.Prime) (hq : q.Prime)
+    (hn : n.Prime) (hl : 3 ≤ n) (hu : n < 7) (ho : Odd b) (hb : 3 ≤ b) :
+    repunit p n ≠ q^b := by
+  intro he
+  have hop := Nat.odd_iff.mpr (odd_p hp hq hl hb he)
+  have hdq := (repunit_dvd_pow_order hq (odd_q hp hq hl he) hp.one_lt hn.one_lt
+    (show repunit p n ∣ q^b by rw [he])).2.2
+  have hne := no_aligned hp hq hn hl hb he
+  have hn35 : n=3 ∨ n=5 := by have := hn.eq_two_or_odd; omega
+  obtain ⟨r,hpr,hd⟩ := Nat.exists_prime_and_dvd (show b ≠ 1 by omega)
+  obtain ⟨k,hk⟩ := hd
+  have hk' : 0 < k := Nat.pos_of_ne_zero (by intro h; rw [h,mul_zero] at hk; omega)
+  have hqk : 1 < q^k := one_lt_pow₀ hq.one_lt hk'.ne'
+  rw [hk,Nat.mul_comm r k,pow_mul] at he
+  have hr2 : r ≠ 2 := by
+    intro hr
+    subst r
+    exact ho.not_two_dvd_nat ⟨k,hk⟩
+  have hrn : r ≠ n := by
+    intro hr
+    subst r
+    exact hne ⟨k,hk⟩
+  have hr3 : r ≠ 3 := by
+    intro hr
+    have h5 : n = 5 := by omega
+    subst n
+    subst r
+    exact no_cube_five hp he
+  have hnr : n < r := by have hd := hpr.two_le; have := hpr.eq_two_or_odd; omega
+  exact hTiny p n q k r hp hop hn35 hq hdq hk' hpr hnr
+    (order_large hp hpr hn.two_le hnr.le hqk he) he
+theorem no_powers (g : Global Shape.Local) (hTiny : Tiny) {p n q b : ℕ}
+    (hp : p.Prime) (hq : q.Prime) (hn : n.Prime) (hl : 3 ≤ n)
+    (ho : Odd b) (hb : 3 ≤ b) : repunit p n ≠ q^b := by
+  by_cases hs : n < 7
+  · exact no_short hTiny hp hq hn hl hs ho hb
+  by_cases h7 : n=7
+  · subst n
+    exact no_seven g hp hq ho hb
+  have hl' : 11 ≤ n := by
+    have h9 : n ≠ 9 := fun h ↦ (by decide : ¬ Nat.Prime 9) (h ▸ hn)
+    have := hn.eq_two_or_odd
+    omega
+  by_cases h3 : b=3
+  · subst b
+    exact no_cubes_long g hp hq hn hl'
+  exact no_mids_long g hp hq hn hl' ho (by have := Nat.odd_iff.mp ho; omega)
+theorem of_spectral_tiny (hs : SpectralInequality) (hTiny : Tiny) :
+    ∀ k : ℕ, 0 < k → (sigma 1 (sigma 1 k)).Prime →
+    (∃ S : Finset ℕ, (∀ p ∈ S, IsMersennePrime p) ∧ k = ∏ p ∈ S, p) ∧
+      IsMersennePrime (sigma 1 (sigma 1 k)) := by
+  apply of_spectral hs
+  intro p n q b hp hn hl hq ho hb he
+  exact (no_powers (global_of_spectral hs localBridge) hTiny hp hq hn hl ho hb he).elim
+end SpectralTargetA247838
+end File20
+
+section File21
+namespace Hex247838
+open QuadraticAlgebra
+lemma six_unit {u : E} (h : u.norm = 1) : u^6 = 1 := by
+  obtain ⟨x,y⟩ := u
+  simp [norm_def] at h
+  have hx : x^2 ≤ 1 := by nlinarith only [h,sq_nonneg (x+2*y)]
+  have hy : y^2 ≤ 1 := by nlinarith only [h,sq_nonneg (2*x+y)]
+  have x1 : -1 ≤ x := by nlinarith
+  have x2 : x ≤ 1 := by nlinarith
+  have y1 : -1 ≤ y := by nlinarith
+  have y2 : y ≤ 1 := by nlinarith
+  interval_cases x <;> interval_cases y <;> norm_num at h
+  all_goals ext <;> norm_num [pow_succ]
+lemma six_rem {u : E} (hu : u^6 = 1) (r : ℕ) : u^r = u^(r%6) := by
+  calc
+    _ = u^(r%6 + 6*(r/6)) := by rw [Nat.mod_add_div]
+    _ = _ := by rw [pow_add, pow_mul, hu, one_pow, mul_one]
+lemma r_mod {r : ℕ} (hr : r.Prime) (hl : 5 ≤ r) : r%6 = 1 ∨ r%6 = 5 := by
+  have hh : ¬ 3 ∣ r := fun hd ↦ by rcases hr.eq_one_or_self_of_dvd 3 hd with h|h <;> omega
+  have := hr.eq_two_or_odd
+  omega
+lemma extract {p q k r : ℕ} (hq : q.Prime) (hql : 3 < q) (hk : 0 < k)
+    (hr : r.Prime) (hl : 5 ≤ r) (he : (target p).norm = ((q:ℤ)^k)^r) :
+    ∃ z : E, z^r = target p ∧ z.norm = (q:ℤ)^k := by
+  rw [← pow_mul] at he
+  have hp : (p:ZMod q)^2+p+1=0 := by
+    have hh : ((target p).norm:ZMod q) = 0 :=
+      (ZMod.intCast_zmod_eq_zero_iff_dvd _ _).mpr
+        (he.symm ▸ dvd_pow_self _ (by positivity : k*r ≠ 0))
+    simpa [target,norm_def,sq] using hh
+  obtain ⟨a,ha,hn⟩ := small_vector hq (hq.eq_two_or_odd'.resolve_left (by omega)) hp
+  obtain ⟨u,hu,he'⟩ := split_all hq hql hp ha hn (dvd_refl (target p)) he
+  have h6 := six_unit hu
+  have hd : (r*r)%6=1 := by
+    rw [Nat.mul_mod]
+    rcases r_mod hr hl with h|h <;> rw [h]
+  refine ⟨a^k * u^r, ?_, ?_⟩
+  · rw [mul_pow,← pow_mul,← pow_mul,six_rem h6,hd,pow_one,←he']
+  · rw [map_mul,map_pow,map_pow,hu,hn,one_pow,mul_one]
+lemma im_one {p r : ℕ} {z : E} (he : z^r = target p) : z.im = 1 ∨ z.im = -1 := by
+  have hd : (z.im : E) ∣ z - (z.re:E) := ⟨omegaE, by ext <;> simp [omegaE]⟩
+  obtain ⟨v,hv⟩ := hd.trans (sub_dvd_pow_sub_pow z (z.re:E) r)
+  rw [he,← Int.cast_pow] at hv
+  have h := congrArg im hv
+  simp [target] at h
+  rw [←Int.cast_pow,im_intCast,sub_zero] at h
+  have hd : z.im.natAbs ∣ 1 := by simpa using Int.natAbs_dvd_natAbs.mpr (show z.im ∣ (1:ℤ) from ⟨v.im,h⟩)
+  have := Nat.eq_one_of_dvd_one hd
+  omega
+lemma re_dvd {p r : ℕ} {z : E} (he : z^r = target p) {w : E} {d : ℤ}
+    (hd : (d:E) ∣ z-w) (hw : (w^r).re=0) : d ∣ (p:ℤ) := by
+  obtain ⟨v,hv⟩ := hd.trans (sub_dvd_pow_sub_pow z w r)
+  rw [he] at hv
+  have h := congrArg re hv
+  simp [target,hw] at h
+  exact ⟨v.re,h⟩
+lemma small_factor {p r : ℕ} (hr : r.Prime) (hl : 5 ≤ r)
+    {z : E} (he : z^r = target p) :
+    z.re ∣ (p:ℤ) ∨ (z.re+z.im) ∣ (p:ℤ) := by
+  rcases r_mod hr hl with h|h
+  · left
+    apply re_dvd he (w:=(z.im:E)*omegaE)
+    · exact ⟨1,by ext <;> simp [omegaE]⟩
+    · have h6 : omegaE^6=1 := six_unit (by simp [omegaE,norm_def])
+      rw [mul_pow,six_rem h6,h,pow_one,←Int.cast_pow]
+      simp [omegaE]
+      rw [←Int.cast_pow,im_intCast]
+  · right
+    apply re_dvd he (w:=(z.im:E)*(omegaE-1))
+    · exact ⟨1,by ext <;> simp [omegaE]⟩
+    · have h6 : (omegaE-1)^6=1 := six_unit (by simp [omegaE,norm_def])
+      have h5 : (omegaE-1)^5 = -omegaE := by ext <;> norm_num [omegaE,pow_succ]
+      rw [mul_pow,six_rem h6,h,h5,←Int.cast_pow]
+      simp [omegaE]
+      rw [←Int.cast_pow,im_intCast]
+lemma clash {p : ℕ} (hp : p.Prime) {x y : ℤ} (hy : y=1 ∨ y= -1)
+    (hd : x ∣ (p:ℤ)) (hlo : 3 < x^2+x*y+1) (hhi : x^2+x*y+1 < p) : False := by
+  have hd' : x.natAbs ∣ p := by simpa using Int.natAbs_dvd_natAbs.mpr hd
+  rcases hp.eq_one_or_self_of_dvd _ hd' with h|h
+  · have : x=1 ∨ x= -1 := by omega
+    rcases this with h|h <;> rcases hy with h'|h' <;> norm_num [h,h'] at hlo
+  have hx : x = (p:ℤ) ∨ x = -(p:ℤ) := by omega
+  rcases hx with h|h <;> rcases hy with h'|h' <;> rw [h,h'] at hhi <;> nlinarith [sq_nonneg ((p:ℤ)-1)]
+end Hex247838
+namespace SpectralTargetA247838
+open Hex247838 QuadraticAlgebra
+theorem no_three_prime_power {p q k r : ℕ} (hp : p.Prime) (hq : q.Prime)
+    (hd : 3 ∣ q-1) (hk : 0 < k) (hr : r.Prime) (hl : 3 < r) :
+    repunit p 3 ≠ (q^k)^r := by
+  intro he
+  have hq4 : 3 < q := by have := hq.two_le; omega
+  have hr5 : 5 ≤ r := by have := hr.eq_two_or_odd; omega
+  have hn : (target p).norm = ((q:ℤ)^k)^r := by
+    have h := congrArg (Nat.cast : ℕ → ℤ) he
+    norm_num [repunit,Finset.sum_range_succ] at h
+    simp [target,norm_def]
+    linarith only [h]
+  obtain ⟨z,hz,hzn⟩ := extract hq hq4 hk hr hr5 hn
+  have hl' : (3:ℤ) < z.norm := by
+    rw [hzn]
+    exact_mod_cast hq4.trans_le (Nat.le_self_pow hk.ne' q)
+  have hu' : z.norm < (p:ℤ) := by
+    rw [hzn]
+    suffices q^k < p by exact_mod_cast this
+    by_contra! h
+    exact not_le_of_gt (value_small hp.one_lt he).1
+      ((Nat.pow_le_pow_right hp.pos hl.le).trans (Nat.pow_le_pow_left h _))
+  have hb := im_one hz
+  have hsq : z.im^2=1 := by rcases hb with h|h <;> norm_num [h]
+  simp [norm_def] at hl' hu'
+  rcases small_factor hr hr5 hz with h|h
+  · exact clash hp hb h (by linarith only [hsq,hl']) (by linarith only [hsq,hu'])
+  · have hb' : -z.im=1 ∨ -z.im= -1 := by omega
+    exact clash hp hb' h (by linarith only [hsq,hl']) (by linarith only [hsq,hu'])
+end SpectralTargetA247838
+end File21
+
+section File22
+namespace Pent247838
+open QuadraticAlgebra NumberField IsCyclotomicExtension
+abbrev S := QuadraticAlgebra ℤ 1 (-1)
+def t : S := ⟨0,1⟩
+abbrev E := QuadraticAlgebra S (-1) t
+def z : E := ⟨0,1⟩
+abbrev c : S →+* E := algebraMap S E
+@[simp] lemma cre (x : S) : (c x).re=x := rfl
+@[simp] lemma cim (x : S) : (c x).im=0 := rfl
+lemma tsq : t*t = 1-t := by ext <;> norm_num [t]
+lemma zfive : z^5 = 1 := by ext <;> norm_num [z,t,pow_succ]
+lemma zsum : z^4 + z^3 + z^2 + z + 1 = 0 := by ext <;> norm_num [z,t,pow_succ]
+lemma zsum' : z^4 + z = c t := by ext <;> norm_num [z,t,pow_succ]
+lemma zrem (i : ℕ) : z^i = z^(i%5) := by
+  calc
+    _ = z^(i%5 + 5*(i/5)) := by rw [Nat.mod_add_div]
+    _ = _ := by rw [pow_add, pow_mul, zfive, one_pow, mul_one]
+lemma Scoord (x : S) : x = (x.re : S) + (x.im:S)*t := by ext <;> simp [t]
+lemma Ecoord (x : E) : x = c x.re + c x.im*z := by ext <;> simp [z]
+lemma surj {A : Type} [CommRing A] (f : A →ₐ[ℤ] E) (w : A) (hw : f w = z) :
+    Function.Surjective f := by
+  have h (x : S) : ∃ a, f a = c x := by
+    refine ⟨x.re+x.im*(w^4+w), ?_⟩
+    rw [map_add,map_mul,map_add,map_pow,hw,zsum',map_intCast,map_intCast]
+    simpa using (congrArg c (Scoord x)).symm
+  intro x
+  obtain ⟨a,ha⟩ := h x.re
+  obtain ⟨b,hb⟩ := h x.im
+  exact ⟨a+b*w,by rw [map_add,map_mul,ha,hb,hw,← Ecoord]⟩
+open Polynomial in
+lemma field_coordinates (K : Type) [Field K] [NumberField K]
+    [IsCyclotomicExtension {5} ℚ K] : Nonempty ((𝓞 K) ≃+* E) := by
+  let : Fact (Nat.Prime 5) := ⟨Nat.prime_five⟩
+  let : IsCyclotomicExtension {5^1} ℚ K := by simpa using
+    (inferInstance : IsCyclotomicExtension {5} ℚ K)
+  have hζ := zeta_spec (5^1) ℚ K
+  let b := hζ.integralPowerBasisOfPrimePow
+  let i : (𝓞 K) →ₐ[ℤ] K := IsScalarTower.toAlgHom ℤ (𝓞 K) K
+  have hi : Function.Injective i := RingOfIntegers.coe_injective
+  have hgen : i b.gen = zeta (5^1) ℚ K := by
+    unfold b
+    rw [IsPrimitiveRoot.integralPowerBasisOfPrimePow_gen]
+    rfl
+  have hzero : aeval z (minpoly ℤ b.gen) = 0 := by
+    rw [← minpoly.algHom_eq i hi,hgen,← cyclotomic_eq_minpoly hζ (by decide),pow_one,
+      cyclotomic_prime]
+    simp [Finset.sum_range_succ]
+    linear_combination zsum
+  let f := b.lift z hzero
+  have hf : Function.Injective f := by
+    refine (injective_iff_map_eq_zero _).mpr ?_
+    intro x hx
+    by_contra h
+    obtain ⟨m,hm,hd⟩ := (Algebra.IsAlgebraic.isAlgebraic (R := ℤ) x).exists_nonzero_dvd
+      (mem_nonZeroDivisors_of_ne_zero h)
+    have h' := map_dvd f hd
+    rw [hx, zero_dvd_iff,f.commutes] at h'
+    have he : (m:E) = 0 := by simpa using h'
+    have ha := congrArg (fun u : E ↦ u.re.re) he
+    exact hm (by simpa using ha)
+  exact ⟨RingEquiv.ofBijective f ⟨hf,surj f b.gen (PowerBasis.lift_gen ..)⟩⟩
+abbrev K := CyclotomicField.{0} 5 ℚ
+local instance cyclotomicFive : IsCyclotomicExtension {5} ℚ K := by
+  convert CyclotomicField.isCyclotomicExtension 5 ℚ using 1
+  all_goals rfl
+instance eDomain : IsDomain E := by
+  obtain ⟨f⟩ := field_coordinates K
+  exact Function.Injective.isDomain f.symm f.symm.injective
+instance ePrincipal : IsPrincipalIdealRing E := by
+  have : IsPrincipalIdealRing (𝓞 K) := IsCyclotomicExtension.Rat.five_pid K
+  obtain ⟨f⟩ := field_coordinates K
+  exact IsPrincipalIdealRing.of_surjective f f.surjective
+end Pent247838
+end File22
+
+section File23
+namespace Pent247838
+open QuadraticAlgebra
+lemma spread {a b c d e : ℤ}
+    (h : (a-b)^2 + (a-c)^2 + (a-d)^2 + (a-e)^2 + (b-c)^2 + (b-d)^2 +
+      (b-e)^2 + (c-d)^2 + (c-e)^2 + (d-e)^2 = 4) : -1 ≤ a-b ∧ a-b ≤ 1 := by
+  have ha : 5*(a-b)^2 ≤ 8 := by
+    linarith only [h,sq_nonneg (a+b-2*c),sq_nonneg (a+b-2*d),sq_nonneg (a+b-2*e),
+      sq_nonneg (c-d),sq_nonneg (c-e),sq_nonneg (d-e)]
+  constructor <;> nlinarith
+lemma torsion {w : E} (hw : w.norm = 1) : w^5=1 ∨ w^5= -1 := by
+  obtain ⟨⟨a,b⟩,⟨x,y⟩⟩ := w
+  have h := hw
+  rw [QuadraticAlgebra.norm_def] at h
+  replace h := congrArg (fun u : S ↦ 4*u.re-2*u.im) h
+  simp [t] at h
+  have h1 := spread (a:=a-b+y) (b:=y-b) (c:=x) (d:= -b) (e:=0) (by linarith only [h])
+  have h2 := spread (a:=0) (b:= -b) (c:=x) (d:=a-b+y) (e:=y-b) (by linarith only [h])
+  have h3 := spread (a:=x) (b:=0) (c:=a-b+y) (d:= -b) (e:=y-b) (by linarith only [h])
+  have h4 := spread (a:=y-b) (b:= -b) (c:=x) (d:=0) (e:=a-b+y) (by linarith only [h])
+  let f : Fin 3 → ℤ := fun i ↦ i.val-1
+  have hs (j : ℤ) (hl : -1 ≤ j) (hu : j ≤ 1) : ∃ i, j = f i :=
+    ⟨⟨(j+1).toNat,by omega⟩,by unfold f; dsimp; omega⟩
+  obtain ⟨i,rfl⟩ := hs a (by omega) (by omega)
+  obtain ⟨j,rfl⟩ := hs b (by omega) (by omega)
+  obtain ⟨k,rfl⟩ := hs x (by omega) (by omega)
+  obtain ⟨l,rfl⟩ := hs y (by omega) (by omega)
+  have hc : ∀ i j k l : Fin 3, let u : E := ⟨⟨f i,f j⟩,⟨f k,f l⟩⟩
+      u.norm=1 → u^5=1 ∨ u^5= -1 := by
+    unfold f
+    decide +kernel
+  exact hc i j k l hw
+lemma no_anti {v : E} (hu : IsUnit v) (hs : star v = -v) : False := by
+  have h := congrArg re hs
+  simp at h
+  have he : 4*v.norm = (3+t)*v.im^2 := by
+    rw [norm_def]
+    linear_combination (2*v.re + t*v.im)*h - v.im^2*tsq
+  have hi : ((4:S).norm:ℤ) = 16 := by norm_num [norm_def]
+  have hj : ((3+t:S).norm:ℤ) = 5 := by norm_num [norm_def,t]
+  have he' := congrArg (fun x : S ↦ x.norm) he
+  rw [map_mul,map_mul,hi,hj] at he'
+  have hv : IsUnit (v.norm.norm) := (hu.map QuadraticAlgebra.norm).map QuadraticAlgebra.norm
+  rcases Int.isUnit_iff.mp hv with h|h <;> omega
+lemma starUnit {u : E} (hu : IsUnit u) : IsUnit (star u) := by
+  obtain ⟨a,ha⟩ := hu.dvd (a:=1)
+  exact isUnit_of_dvd_one ⟨star a, by rw [←star_mul',←ha,star_one]⟩
+lemma ratio_unit {u : E} (hu : IsUnit u) : ∃ w : E, w.norm=1 ∧ u=w*star u := by
+  have hs := starUnit hu
+  obtain ⟨w,hw⟩ := hs.dvd (a:=u)
+  rw [mul_comm] at hw
+  have h1 : w*star w=1 := by
+    have h := congrArg star hw
+    rw [star_mul,star_star] at h
+    have h' : (w*star w)*u=1*u := by linear_combination -hw - w*h
+    exact mul_right_cancel₀ hu.ne_zero h'
+  have he : w.norm=1 := by
+    have h := QuadraticAlgebra.algebraMap_norm_eq_mul_star w
+    rw [h1] at h
+    change c w.norm = 1 at h
+    simpa using congrArg re h
+  exact ⟨w,he,hw⟩
+lemma fifth_sign {R : Type} [CommRing R] [StarRing R]
+    (hn : ∀ {v : R}, IsUnit v → star v = -v → False)
+    {x w : R} (hu : IsUnit x) (h : x = w*star x) (hw : w^5= -1) : False := by
+  apply hn (hu.pow 5)
+  rw [star_pow]
+  calc
+    _ = -(w*star x)^5 := by rw [mul_pow,hw,neg_one_mul,neg_neg]
+    _ = _ := congrArg (fun a : R ↦ -a^5) h.symm
+lemma ratio_five {u : E} (hu : IsUnit u) : ∃ w : E, w^5=1 ∧ u=w*star u := by
+  obtain ⟨w,he,hw⟩ := ratio_unit hu
+  refine ⟨w,?_,hw⟩
+  rcases torsion he with h|h
+  · exact h
+  exact (fifth_sign no_anti hu hw h).elim
+end Pent247838
+end File23
+
+section File24
+namespace Pent247838
+open QuadraticAlgebra
+def co (x : E) : E := x^3+(z+1)*x^2+(z^2+z+1)*x+z^3+z^2+z+1
+lemma co_identity (x : E) : (x-z)*co x=x^4+x^3+x^2+x+1 := by
+  unfold co
+  linear_combination -zsum
+lemma co_coprime {x y : E} {r : ℕ} (h : (x-z)*co x=y^r)
+    (h5 : IsCoprime (5:E) y) : IsCoprime (x-z) (co x) := by
+  apply IsRelPrime.isCoprime
+  intro d ha hb
+  have hco : co x = co z + (x-z)*(x^2+x*z+z^2+(z+1)*(x+z)+(z^2+z+1)) := by
+    unfold co
+    ring
+  have hd : d ∣ co z := by
+    rw [hco] at hb
+    exact (dvd_add_left (dvd_mul_of_dvd_left ha _)).mp hb
+  have hd5 : d ∣ (5:E) := by
+    have he : (5:E) = co z*((z-1)*z) := by
+      unfold co
+      linear_combination -4*zfive+zsum
+    rw [he]
+    exact dvd_mul_of_dvd_left hd _
+  have hdy : d ∣ y^r := h ▸ dvd_mul_of_dvd_left ha _
+  exact (show IsCoprime (5:E) (y^r) from h5.pow_right).isRelPrime hd5 hdy
+lemma first_root {r : ℕ} (hr : r.Prime) (hl : 7 ≤ r) :
+    ∃ a : ℕ, 1 ≤ a ∧ a ≤ 4 ∧ (a*r)%5=1 := by
+  have hn : ¬ 5 ∣ r := by
+    intro h
+    rcases hr.eq_one_or_self_of_dvd _ h with h|h <;> omega
+  rcases (by omega : r%5=1 ∨ r%5=2 ∨ r%5=3 ∨ r%5=4) with h|h|h|h
+  · exact ⟨1,by decide,by decide,by omega⟩
+  · exact ⟨3,by decide,by decide,by omega⟩
+  · exact ⟨2,by decide,by decide,by omega⟩
+  · exact ⟨4,by decide,by decide,by omega⟩
+lemma cunit {a : S} (h : IsUnit (c a)) : IsUnit a := by
+  obtain ⟨w,hw⟩ := h.dvd (a:=1)
+  exact isUnit_of_dvd_one ⟨w.re,by simpa using congrArg re hw⟩
+lemma fifth_eq {R : Type} [CommRing R] [StarRing R] {v w : R} (hw : w^5=1)
+    (he : v=w*star v) : star (v^5)=v^5 := by
+  rw [star_pow]
+  have h := congrArg (fun a : R ↦ a^5) he
+  rw [mul_pow,hw,one_mul] at h
+  exact h.symm
+lemma real_unit {v : E} (hu : IsUnit v) (hs : star v=v) : ∃ u : S, IsUnit u ∧ v=c u := by
+  have hi : v.im = 0 := by
+    have hh := congrArg im hs
+    simp only [im_star] at hh
+    have h1 := congrArg re hh
+    have h2 := congrArg im hh
+    simp only [re_neg,im_neg] at h1 h2
+    ext <;> simp <;> omega
+  have h' : v = c v.re := by rw [Ecoord v,hi,map_zero,zero_mul,add_zero]; simp
+  exact ⟨_,cunit (h' ▸ hu),h'⟩
+lemma real_power {R : Type} [CommRing R] [StarRing R]
+    (Q : R → Prop) (hh : ∀ {x}, IsUnit x → star x=x → Q x)
+    {v w : R} (hu : IsUnit v) (hw : w^5=1) (he : v=w*star v) : Q (v^5) :=
+  hh (hu.pow _) (fifth_eq hw he)
+lemma real_fifth {v : E} (hu : IsUnit v) : ∃ u : S, IsUnit u ∧ v^5=c u := by
+  obtain ⟨w,hw,he⟩ := ratio_five hu
+  exact real_power (fun v : E ↦ ∃ u : S, IsUnit u ∧ v=c u) real_unit hu hw he
+lemma real_extract {x y : E} {r a : ℕ} (ha : (a*r)%5=1) (h : (x-z)*co x=y^r)
+    (h5 : IsCoprime (5:E) y) : ∃ (g : E) (V : S), IsUnit V ∧ g^r=c V*(x-z) := by
+  obtain ⟨d,v,hv⟩ := exists_associated_pow_of_mul_eq_pow' (co_coprime h h5) h
+  obtain ⟨u,hu,he⟩ := real_fifth v.isUnit
+  obtain ⟨j,har⟩ : ∃ j, a*r=5*j+1 := ⟨(a*r)/5,by omega⟩
+  refine ⟨d*(v:E)^a,u^j,hu.pow _,?_⟩
+  rw [mul_pow,←pow_mul,har,pow_succ,pow_mul,he,←map_pow,←hv]
+  ring
+lemma im_unit {p r : ℕ} {g : E} {V : S} (hv : IsUnit V) (he : g^r=c V*(p-z)) :
+    IsUnit g.im := by
+  have hd : c g.im ∣ g-c g.re := ⟨z,by ext <;> simp [z]⟩
+  obtain ⟨w,hw⟩ := hd.trans (sub_dvd_pow_sub_pow g (c g.re) r)
+  rw [he,←map_pow] at hw
+  have h := congrArg im hw
+  simp [z,-map_pow] at h
+  exact isUnit_of_dvd_unit (show g.im ∣ -V from ⟨w.im,h⟩) hv.neg
+lemma zim_unit {a : ℕ} (ha : 1 ≤ a) (ha' : a ≤ 4) : IsUnit (z^a).im := by
+  rw [QuadraticAlgebra.isUnit_iff_norm_isUnit, Int.isUnit_iff]
+  interval_cases a <;> norm_num [z,t,pow_succ,QuadraticAlgebra.norm_def]
+lemma normalize {p r a : ℕ} {g : E} {V : S} (hv : IsUnit V) (he : g^r=c V*(p-z))
+    (ha : 1 ≤ a) (ha' : a ≤ 4) :
+    ∃ u W : S, IsUnit W ∧ (c u + z^a)^r = c W*(p-z) := by
+  obtain ⟨b,hb⟩ := (im_unit hv he).dvd (a:=(z^a).im)
+  have hb' := isUnit_of_dvd_unit (show b ∣ (z^a).im from ⟨g.im,by rw [hb,mul_comm]⟩)
+    (zim_unit ha ha')
+  have hw : c (b*g.re-(z^a).re)+z^a=c b*g := by
+    ext <;> simp [hb,mul_comm]
+  refine ⟨b*g.re-(z^a).re,b^r*V,(hb'.pow _).mul hv,?_⟩
+  rw [hw,mul_pow,he,map_mul,map_pow,mul_assoc]
+end Pent247838
+end File24
+
+section File25
+namespace Pent247838
+open QuadraticAlgebra
+noncomputable section
+def ev (u : ℝ) (h : u^2=1-u) : S →+* ℝ where
+  toFun x := (x.re:ℝ)+u*x.im
+  map_zero' := by simp
+  map_one' := by simp
+  map_add' x y := by simp; ring
+  map_mul' x y := by
+    simp
+    linear_combination -(x.im:ℝ)*y.im*h
+def Pair (f g : S →+* ℝ) : Prop := ∀ x, f x * g x = (x.norm : ℝ)
+lemma two_places : ∃ f g : S →+* ℝ, Pair f g := by
+  let a : ℝ := (Real.sqrt 5-1)/2
+  have ha : a^2=1-a := by unfold a; nlinarith [Real.sq_sqrt (by norm_num : (0:ℝ) ≤ 5)]
+  have hb : (-1-a)^2=1-(-1-a) := by linarith
+  refine ⟨ev a ha,ev _ hb,?_⟩
+  intro x
+  simp [ev,QuadraticAlgebra.norm_def]
+  linear_combination -(x.im:ℝ)^2*ha
+def tr (a : ℕ) : S := 2*(z^a).re+t*(z^a).im
+lemma zNorm : z.norm=1 := by simp [z,QuadraticAlgebra.norm_def]
+lemma trval {a : ℕ} (ha : 1 ≤ a) (ha' : a ≤ 4) :
+    tr a=t ∨ tr a= -1-t := by
+  interval_cases a
+  · left; ext <;> norm_num [tr,z,t,pow_succ]
+  · right; ext <;> norm_num [tr,z,t,pow_succ]
+  · right; ext <;> norm_num [tr,z,t,pow_succ]
+  · left; ext <;> norm_num [tr,z,t,pow_succ]
+lemma trSq {a : ℕ} (ha : 1 ≤ a) (ha' : a ≤ 4) :
+    (tr a)^2=1-tr a ∧ (4-(tr a)^2).norm=5 := by
+  rcases trval ha ha' with h|h <;> rw [h] <;> constructor
+  all_goals try ext
+  all_goals norm_num [t,sq,QuadraticAlgebra.norm_def]
+lemma boundTrace {x : ℝ} (h : x^2=1-x) : x^2 < 4 := by
+  nlinarith [sq_nonneg (x+1)]
+lemma bound_square (x y : ℝ) : (4-x^2)*y^2 ≤ 4*(y^2+x*y+1) := by
+  nlinarith only [sq_nonneg (x*y+2)]
+lemma qnorm_expr (a : ℕ) (u : S) : (c u + z^a).norm=u^2 + tr a*u + 1 := by
+  have h : (z^a).norm=1 := by rw [map_pow,zNorm,one_pow]
+  rw [QuadraticAlgebra.norm_def] at h ⊢
+  simp only [re_add,im_add,cre,cim,zero_add,tr]
+  linear_combination h
+lemma size_norm {a : ℕ} (ha : 1 ≤ a) (ha' : a ≤ 4) (u : S) :
+    5*u.norm^2 ≤ 16*(c u+z^a).norm.norm := by
+  obtain ⟨f,g,h⟩ := two_places
+  obtain ⟨ht,h5⟩ := trSq ha ha'
+  have hA (F : S →+* ℝ) : 0 ≤ 4-(F (tr a))^2 := by
+    apply sub_nonneg.mpr
+    apply (boundTrace _).le
+    simpa using congrArg F ht
+  have he : (4-(f (tr a))^2)*(4-(g (tr a))^2) = 5 := by
+    have h' := h (4-(tr a)^2)
+    rw [h5,map_sub,map_sub,map_pow,map_pow,show (4:S)=1+1+1+1 by norm_num] at h'
+    simp only [map_add,map_one] at h'
+    norm_num at h'
+    exact h'
+  have h1 := bound_square (f (tr a)) (f u)
+  have h2 := bound_square (g (tr a)) (g u)
+  have hm := mul_le_mul h1 h2 (mul_nonneg (hA g) (sq_nonneg _))
+    ((mul_nonneg (hA f) (sq_nonneg _)).trans h1)
+  have hh : 5*(u.norm:ℝ)^2 ≤ 16*((c u+z^a).norm.norm:ℝ) := by
+    rw [← h,← h,qnorm_expr]
+    simp only [map_add,map_mul,map_one,map_pow]
+    rw [←he]
+    linarith only [hm]
+  exact_mod_cast hh
+lemma abs_norm_eq {p y r : ℕ} {v : E} {V : S} (hr : 0 < r) (hV : IsUnit V)
+    (he : v^r = c V*(p-z)) (hn : p^4+p^3+p^2+p+1=y^r) : v.norm.norm.natAbs = y := by
+  have h : ((p:E)-z).norm.norm = (y:ℤ)^r := by
+    have h' : (p:ℤ)^4+p^3+p^2+p+1=(y:ℤ)^r := by exact_mod_cast hn
+    rw [← h']
+    rw [QuadraticAlgebra.norm_def,QuadraticAlgebra.norm_def]
+    simp only [re_sub,im_sub,re_natCast,im_natCast]
+    simp [z,t]
+    ring
+  have hc : (c V).norm=V^2 := QuadraticAlgebra.norm_algebraMap V
+  have hV' : V.norm^2=1 := by
+    rcases Int.isUnit_iff.mp (hV.map QuadraticAlgebra.norm) with hh|hh <;> norm_num [hh]
+  have he' := congrArg (fun x : E ↦ x.norm.norm) he
+  simp only [map_pow,map_mul,h,hc,hV',one_mul] at he'
+  have hab := congrArg Int.natAbs he'
+  apply Nat.pow_left_injective hr.ne'
+  simpa [Int.natAbs_pow] using hab
+lemma abs_norm_five {a : ℕ} (ha : 1 ≤ a) (ha' : a ≤ 4) :
+    (c (-1)+z^a).norm.norm=5 := by
+  rw [qnorm_expr]
+  rcases trval ha ha' with h|h <;> norm_num [h,t,QuadraticAlgebra.norm_def]
+lemma unit_u {p r a y : ℕ} {u V : S} (hp : p.Prime) (hp8 : 8 ≤ p)
+    (ha : 1 ≤ a) (ha' : a ≤ 4) (har : (a*r)%5 = 1)
+    (hV : IsUnit V) (he : (c u+z^a)^r=c V*(p-z))
+    (hy : (c u+z^a).norm.norm.natAbs=y) (hyp : y < p) : u.norm=1 ∨ u.norm= -1 := by
+  have hd : u ∣ (p:S) := by
+    have h0 : c u ∣ (c u+z^a)-z^a := by simp
+    obtain ⟨w,hw⟩ := h0.trans (sub_dvd_pow_sub_pow _ _ r)
+    have hz : (z^a)^r=z := by rw [←pow_mul,zrem,har,pow_one]
+    rw [he,hz] at hw
+    have h := congrArg re hw
+    simp [z] at h
+    obtain ⟨v,hv⟩ := hV.dvd (a:=1)
+    refine ⟨w.re*v,?_⟩
+    linear_combination v*h + p*hv
+  have hdiv := map_dvd (QuadraticAlgebra.norm : S →* ℤ) hd
+  rw [QuadraticAlgebra.norm_natCast] at hdiv
+  have hdiv' : u.norm.natAbs ∣ p^2 := by simpa [Int.natAbs_pow] using Int.natAbs_dvd_natAbs.mpr hdiv
+  have hb : u.norm.natAbs < p := by
+    have h := size_norm ha ha' u
+    by_contra! hh
+    have hx : (p:ℤ)^2 ≤ u.norm^2 := by
+      have hj : (p:ℤ) ≤ |u.norm| := by
+        simpa using (show (p:ℤ) ≤ (u.norm.natAbs:ℤ) by exact_mod_cast hh)
+      nlinarith only [sq_abs u.norm,pow_le_pow_left₀ (by positivity) hj 2]
+    have h' : (c u+z^a).norm.norm < (p:ℤ) := by omega
+    nlinarith
+  obtain ⟨i,_,hi⟩ := (Nat.dvd_prime_pow hp).mp hdiv'
+  have hi0 : i=0 := by
+    by_contra h
+    have := Nat.le_self_pow h p
+    omega
+  rw [hi0,pow_zero] at hi
+  omega
+end
+end Pent247838
+end File25
+
+section File26
+namespace Pent247838
+open QuadraticAlgebra
+lemma reduced {r : ℕ} (hr : r.Prime) (hr7 : 7 ≤ r) {v : S} (h : (r:S) ∣ v^2) :
+    (r:S) ∣ v := by
+  let : Fact r.Prime := ⟨hr⟩
+  obtain ⟨u,hu⟩ := h
+  have h1 := congrArg (fun x : S ↦ (x.re : ZMod r)) hu
+  have h2 := congrArg (fun x : S ↦ (x.im : ZMod r)) hu
+  simp [sq] at h1 h2
+  have hb : (v.im:ZMod r)=0 := by
+    have h5 : (5:ZMod r)≠0 := by
+      intro h
+      have hd := (ZMod.natCast_eq_zero_iff 5 r).mp (by simpa using h)
+      have := Nat.le_of_dvd (by decide : 0<5) hd
+      omega
+    have he : (5:ZMod r)*v.im^3=0 := by
+      linear_combination 4*(v.im:ZMod r)*h1 - (2*(v.re:ZMod r)+v.im)*h2
+    exact eq_zero_of_pow_eq_zero (mul_eq_zero.mp he |>.resolve_left h5)
+  have ha : (v.re:ZMod r)=0 := by
+    rw [hb] at h1
+    simpa using h1
+  obtain ⟨a,ha'⟩ := (ZMod.intCast_zmod_eq_zero_iff_dvd _ _).mp ha
+  obtain ⟨b,hb'⟩ := (ZMod.intCast_zmod_eq_zero_iff_dvd _ _).mp hb
+  exact ⟨⟨a,b⟩,by ext <;> simp [ha',hb']⟩
+lemma strip {r : ℕ} (hr : r.Prime) (hr7 : 7 ≤ r) {v : S} {n : ℕ}
+    (h : (r:S) ∣ v^(n+1)) : (r:S) ∣ v := by
+  induction n with
+  | zero => simpa using h
+  | succ n ih =>
+    apply ih
+    apply reduced hr hr7
+    rw [←pow_mul]
+    exact h.trans (pow_dvd_pow _ (by omega))
+lemma congruence {p r a : ℕ} (hp : 1 < p) (hr : r.Prime) (hr7 : 7 ≤ r)
+    (har : (a*r)%5=1) (hd : r ∣ p-1) {u V : S} (he : (c u + z^a)^r = c V*(p-z)) :
+    (r:S) ∣ u+1 := by
+  have hz : (z^a)^r=z := by
+    rw [← pow_mul,zrem,har,pow_one]
+  have hv : (r:E) ∣ c V*(p-z)-(c (u^r)+z) := by
+    rw [← he,add_pow_prime_eq hr,hz,← map_pow,add_sub_cancel_left]
+    exact dvd_mul_of_dvd_left (dvd_mul_of_dvd_left (dvd_mul_right _ _) _) _
+  obtain ⟨w,hw⟩ := hv
+  have h1 := congrArg re hw
+  have h2 := congrArg im hw
+  simp [z,-map_pow] at h1 h2
+  obtain ⟨j,hj⟩ := hd
+  have hp' : (p:S)-1=r*(j:S) := by
+    have h := congrArg (fun x : ℕ ↦ (x:S)) hj
+    simpa [Nat.cast_sub hp.le] using h
+  have hdv : (r:S) ∣ u^r+1 := by
+    refine ⟨V*j - w.re-w.im,?_⟩
+    linear_combination V*hp' - h1 - h2
+  apply strip hr hr7 (n:=r-1)
+  rw [Nat.sub_add_cancel hr.pos,add_pow_prime_eq hr,one_pow]
+  exact dvd_add hdv (dvd_mul_of_dvd_left (dvd_mul_of_dvd_left (dvd_mul_right _ _) _) _)
+end Pent247838
+end File26
+
+section File27
+namespace Pent247838
+open QuadraticAlgebra
+noncomputable section
+lemma small_place {u : S} {r : ℕ} (hr : 7 ≤ r) (hu : u.norm=1 ∨ u.norm= -1)
+    (hd : (r:S) ∣ u+1) (hne : u ≠ -1) :
+    ∃ f : S →+* ℝ, r*|f u| < 1/6 := by
+  have hu0 : (u+1).norm ≠ 0 := by
+    intro h
+    have hn : (u+1).norm = 1+(2*u.re-u.im)+u.norm := by
+      simp [QuadraticAlgebra.norm_def]
+      ring
+    have hsq : (2*u.re-u.im)^2=4*u.norm+5*u.im^2 := by
+      simp [QuadraticAlgebra.norm_def]; ring
+    rcases hu with h'|h'
+    · have hh : 2*u.re-u.im= -2 := by omega
+      rw [hh,h'] at hsq
+      have hi : u.im=0 := by nlinarith
+      exact hne (by ext <;> simp <;> omega)
+    · have hh : 2*u.re-u.im=0 := by omega
+      rw [hh,h'] at hsq
+      have hi : u.im=0 := by nlinarith
+      omega
+  have hd' := map_dvd (QuadraticAlgebra.norm : S →* ℤ) hd
+  rw [QuadraticAlgebra.norm_natCast] at hd'
+  have hl : (r:ℝ)^2 ≤ |((u+1).norm:ℝ)| := by
+    have h0 := Int.le_of_dvd (abs_pos.mpr hu0) ((dvd_abs _ _).mpr hd')
+    exact_mod_cast h0
+  obtain ⟨f,g,h⟩ := two_places
+  have h1 : |f u| * |g u| = 1 := by
+    rw [← abs_mul,h]; rcases hu with hh|hh <;> simp [hh]
+  have h2 : (r:ℝ)^2 ≤ 2+|f u|+|g u| := by
+    rw [← h,map_add,map_add,map_one,map_one] at hl
+    apply hl.trans
+    rw [abs_mul]
+    have h3 := mul_le_mul (abs_add_le (f u) 1) (abs_add_le (g u) 1)
+      (abs_nonneg _) (add_nonneg (abs_nonneg _) (abs_nonneg _))
+    rw [abs_one] at h3
+    linarith only [h3,h1]
+  have hr7 : 7 ≤ (r:ℝ) := by exact_mod_cast hr
+  have hr' : 6*r+1 < (r:ℝ)^2-3 := by nlinarith
+  have aux (x y : ℝ) (hx : 0 ≤ x) (hxy : x*y=1) (hy : x ≤ y)
+      (hl : (r:ℝ)^2 ≤ 2+x+y) : r*x < 1/6 := by
+    have hx' : x ≤ 1 := by nlinarith only [hx,hxy,hy]
+    have hy' : 6*(r:ℝ)+1 ≤ y := by linarith
+    nlinarith only [mul_le_mul_of_nonneg_left hy' hx,hx,hxy,hr7,show 0 < x by
+      by_contra! h
+      have h0 : x=0 := by linarith
+      rw [h0,zero_mul] at hxy
+      norm_num at hxy]
+  rcases le_total |f u| |g u| with hfg|hgf
+  · exact ⟨f,aux _ _ (abs_nonneg _) h1 hfg h2⟩
+  · exact ⟨g,aux _ _ (abs_nonneg _) (by rwa [mul_comm]) hgf (by linarith)⟩
+lemma binom_small {r : ℕ} {x : ℝ} (hx : 0 ≤ x) (hr : (r:ℝ)*x < 1/6) :
+    2*((1+x)^r-1) < 2/5 := by
+  have aux (n : ℕ) : (1-(n:ℝ)*x)*(1+x)^n ≤ 1 := by
+    induction n with
+    | zero => simp
+    | succ n ih =>
+      rw [pow_succ,Nat.cast_succ]
+      have h : (1-((n:ℝ)+1)*x)*(1+x) ≤ 1-n*x := by
+        nlinarith only [mul_nonneg (by positivity : 0 ≤ (n:ℝ)+1) (sq_nonneg x)]
+      linarith only [mul_le_mul_of_nonneg_right h (by positivity : 0 ≤ (1+x)^n),ih]
+  linarith only [aux r,mul_lt_mul_of_pos_right hr (show 0 < (1+x)^r by positivity)]
+lemma fixed_bound (f : S →+* ℝ) (F : E →+ ℝ)
+    (hF : (F 1 = 1 ∧ F z = 0) ∨ (F 1 = 0 ∧ F z = 1))
+    (hc : ∀ u w, F (c u*w)= f u* F w) (j : ℕ) : |F (z^j)| ≤ 2 := by
+  have hf : |f t| ≤ 2 := by
+    have ht := congrArg f tsq
+    simp only [map_mul,map_sub,map_one] at ht
+    rw [abs_le]
+    constructor <;> nlinarith
+  have h1 : z^2 = c (-1)+c t*z := by ext <;> simp [z,sq]
+  have h2 : z^3 = c (-t)+c (-t)*z := by ext <;> norm_num [z,t,pow_succ]
+  have h3 : z^4 = c t-z := by linear_combination zsum'
+  have h0 (u : S) : F (c u) = f u*F 1 := by simpa using hc u 1
+  rw [zrem]
+  generalize hj : j%5=k
+  have hk : k < 5 := by omega
+  interval_cases k <;> simp only [h1,h2,h3,pow_zero,pow_one,map_add,map_neg,map_sub,h0,hc,map_one]
+  all_goals rcases hF with ⟨h,h'⟩|⟨h,h'⟩ <;> simp [hc,h,h'] <;>
+    exact hf
+lemma variation (f : S →+* ℝ) (F : E →+ ℝ)
+    (hc : ∀ u w, F (c u*w)= f u* F w) (hF : ∀ j, |F (z^j)| ≤ 2)
+    (u : S) (a n j : ℕ) :
+    |F ((c u+z^a)^n * z^j)- F (z^(a*n+j))| ≤ 2*((1+|f u|)^n-1) := by
+  induction n generalizing j with
+  | zero => simp
+  | succ n ih =>
+    rw [pow_succ',mul_assoc,add_mul,map_add,hc]
+    rw [show z^a*((c u+z^a)^n*z^j)=(c u+z^a)^n*z^(a+j) by rw [pow_add]; ring,
+      show a*n.succ+j=a*n+(a+j) by rw [Nat.mul_succ]; omega,add_sub_assoc]
+    have hu : |F ((c u+z^a)^n*z^j)| ≤ 2*(1+|f u|)^n := by
+      have ht := abs_add_le (F ((c u+z^a)^n*z^j)-F (z^(a*n+j))) (F (z^(a*n+j)))
+      rw [sub_add_cancel] at ht
+      linarith only [ht,ih j,hF (a*n+j)]
+    apply (abs_add_le _ _).trans
+    rw [abs_mul,pow_succ]
+    linarith only [mul_le_mul_of_nonneg_left hu (abs_nonneg (f u)),ih (a+j)]
+end
+end Pent247838
+end File27
+
+section File28
+namespace Pent247838
+open QuadraticAlgebra
+noncomputable section
+def realF (f : S →+* ℝ) : E →+ ℝ where
+  toFun x := f x.re
+  map_zero' := by simp
+  map_add' := by simp
+def imagF (f : S →+* ℝ) : E →+ ℝ where
+  toFun x := f x.im
+  map_zero' := by simp
+  map_add' := by simp
+lemma impossible {p r a : ℕ} (hp : 8 ≤ p) (ha : (a*r)%5=1) {u V : S}
+    (he : (c u+z^a)^r=c V*(p-z)) {f : S →+* ℝ} (hf : r*|f u| < 1/6) : False := by
+  have aux (F : E →+ ℝ) (hl : (F 1 = 1 ∧ F z = 0) ∨ (F 1 = 0 ∧ F z = 1))
+      (hc : ∀ x w, F (c x*w)=f x*F w) : |F (c V*(p-z)) - F z| < 2/5 := by
+    have h := (variation f F hc (fixed_bound f F hl hc) u a r 0).trans_lt
+      (binom_small (abs_nonneg _) hf)
+    have hz : z^(a*r)=z := by rw [zrem,ha,pow_one]
+    rwa [add_zero,pow_zero,mul_one,hz,he] at h
+  have h1 := aux (realF f) (by simp [realF,z]) (by intros; simp [realF])
+  have h2 := aux (imagF f) (by simp [imagF,z]) (by intros; simp [imagF])
+  simp [realF,z] at h1
+  simp [imagF,z] at h2
+  have hl : (8:ℝ) ≤ p := by exact_mod_cast hp
+  rw [abs_lt] at h2
+  nlinarith [neg_le_abs (f V)]
+theorem no_five {p y r : ℕ} (hp : p.Prime) (hy5 : 5 < y) (hyp : y < p)
+    (hco : Nat.Coprime 5 y) (hr : r.Prime) (hr7 : 7 ≤ r) (hd : r ∣ p-1)
+    (hn : p^4+p^3+p^2+p+1=y^r) : False := by
+  have hp8 : 8 ≤ p := by
+    have := Nat.le_of_dvd (show 0 < p-1 by have := hp.two_le; omega) hd
+    omega
+  obtain ⟨a,ha,ha',har⟩ := first_root hr hr7
+  have h : ((p:E)-z)*co p=(y:E)^r := by rw [co_identity]; exact_mod_cast hn
+  have h5 : IsCoprime (5:E) (y:E) := by simpa using (hco.cast (R:=E))
+  obtain ⟨g,v,hv,he⟩ := real_extract har h h5
+  obtain ⟨u,V,hV,he'⟩ := normalize hv he ha ha'
+  have hy := abs_norm_eq hr.pos hV he' hn
+  have hunit := unit_u hp hp8 ha ha' har hV he' hy hyp
+  have hdv := congruence hp.one_lt hr hr7 har hd he'
+  have hne : u ≠ -1 := by
+    intro h'
+    rw [h',abs_norm_five ha ha'] at hy
+    omega
+  obtain ⟨f,hf⟩ := small_place hr7 hunit hdv hne
+  exact impossible hp8 har he' hf
+end
+end Pent247838
+namespace SpectralTargetA247838
+open Finset ArithmeticFunction OAI.NumberTheory.Beal.Spectral
+theorem no_five_prime_power {p q k r : ℕ} (hp : p.Prime) (hq : q.Prime)
+    (hd : 5 ∣ q-1) (hk : 0 < k) (hr : r.Prime) (hl : 5 < r) (hrp : r ∣ p-1) :
+    repunit p 5 ≠ (q^k)^r := by
+  intro he
+  have hq : 5 < q := by have := hq.two_le; omega
+  have hy := hq.trans_le (Nat.le_self_pow hk.ne' q)
+  have hyp : q^k < p := by
+    by_contra! h
+    exact not_le_of_gt (value_small hp.one_lt he).1
+      ((Nat.pow_le_pow_right hp.pos hl.le).trans (Nat.pow_le_pow_left h _))
+  have hco : Nat.Coprime 5 q := Nat.prime_five.coprime_iff_not_dvd.mpr (by omega)
+  apply Pent247838.no_five hp hy hyp (hco.pow_right k) hr (by have := hr.eq_two_or_odd; omega) hrp
+  norm_num [repunit,sum_range_succ] at he
+  linarith only [he]
+theorem tiny : Tiny := by
+  intro p n q k r hp _ h35 hq hd hk hr hl hrp
+  rcases h35 with rfl|rfl
+  · exact no_three_prime_power hp hq hd hk hr hl
+  · exact no_five_prime_power hp hq hd hk hr hl hrp
+theorem of_spectral_alone (hs : SpectralInequality) :
+    ∀ k : ℕ, 0 < k → (sigma 1 (sigma 1 k)).Prime →
+    (∃ S : Finset ℕ, (∀ p ∈ S, IsMersennePrime p) ∧ k = ∏ p ∈ S, p) ∧
+      IsMersennePrime (sigma 1 (sigma 1 k)) := of_spectral_tiny hs tiny
+end SpectralTargetA247838
+end File28
+
+section File29
+namespace SpectralTargetA247838
+open ArithmeticFunction
+theorem main : ∀ k : ℕ, 0 < k → (sigma 1 (sigma 1 k)).Prime →
+    (∃ S : Finset ℕ, (∀ p ∈ S, IsMersennePrime p) ∧ k = ∏ p ∈ S, p) ∧
+      IsMersennePrime (sigma 1 (sigma 1 k)) :=
+  of_spectral_alone OAI.NumberTheory.Beal.Spectral.inequality
+end SpectralTargetA247838
+end File29
+
+theorem OMA.solution : type_of% @OMA.S_oeis_a247838.main := SpectralTargetA247838.main
+#print axioms OMA.solution

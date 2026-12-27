@@ -1,0 +1,75 @@
+{
+  "modules": 753,
+  "declaration_kinds": {
+    "abbrev": 623,
+    "theorem": 6610,
+    "def": 2639,
+    "structure": 388,
+    "lemma": 2881,
+    "class": 28,
+    "inductive": 23,
+    "instance": 166,
+    "fragment": 14
+  },
+  "reachable_source": {
+    "chunks": 13372,
+    "stripped": 4209493,
+    "minIndent": 4466191,
+    "nospace": 3374050,
+    "all_to_a": 2443887,
+    "all_to_a_no_space": 1608444,
+    "keyword_keep_no_space": 1918213,
+    "punctuation_only": 823494
+  },
+  "omit_every_lemma_proof": {
+    "chunks": 13372,
+    "stripped": 1780419,
+    "minIndent": 1861714,
+    "nospace": 1362379,
+    "all_to_a": 1170677,
+    "all_to_a_no_space": 752637,
+    "keyword_keep_no_space": 840270,
+    "punctuation_only": 390363
+  },
+  "theorem_or_lemma_headers_only": {
+    "chunks": 9491,
+    "stripped": 1184291,
+    "minIndent": 1238368,
+    "nospace": 902852,
+    "all_to_a": 783782,
+    "all_to_a_no_space": 502343,
+    "keyword_keep_no_space": 563025,
+    "punctuation_only": 260351
+  },
+  "definitions_and_other_fragments_only": {
+    "chunks": 3881,
+    "stripped": 596127,
+    "minIndent": 623345,
+    "nospace": 459527,
+    "all_to_a": 386894,
+    "all_to_a_no_space": 250294,
+    "keyword_keep_no_space": 277245,
+    "punctuation_only": 130012
+  },
+  "custom_tactic_mentions": {
+    "diag_bound": 156,
+    "transfer_price": 18,
+    "reduce_test_cost": 7,
+    "rates": 22
+  },
+  "custom_tactic_modules": {
+    "diag_bound": 13,
+    "transfer_price": 8,
+    "reduce_test_cost": 3,
+    "rates": 4
+  },
+  "affected_reachable_declarations": 122,
+  "full_module_special_commands": {
+    "local notation": 69,
+    "attribute": 75,
+    "set_option": 370,
+    "meta section": 2,
+    "elab": 3
+  },
+  "caveat": "Compact size models are intentionally non-compilable, not a lower bound for shorter proofs. Lemma headers stop at the first :=, even when this removes part of a statement. Scoped variables, notation, imports, dependencies used only by tactics, indentation, bridge modules, and final client code are omitted in these models."
+}

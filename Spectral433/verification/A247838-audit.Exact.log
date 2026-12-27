@@ -1,0 +1,7 @@
+main : ∀ (k : ℕ),
+  0 < k →
+    Nat.Prime ((sigma 1) ((sigma 1) k)) →
+      (∃ S, (∀ p ∈ S, IsMersennePrime p) ∧ k = ∏ p ∈ S, p) ∧ IsMersennePrime ((sigma 1) ((sigma 1) k))
+'OAI.NumberTheory.Beal.Spectral.inequality' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OMA.S_oeis_a247838.tiny' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OMA.S_oeis_a247838.main' depends on axioms: [propext, Classical.choice, Quot.sound]

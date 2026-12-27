@@ -1,0 +1,7 @@
+@Spectral.inequality : Spectral.SpectralInequality
+Cyclic.global_of_spectral : Spectral.SpectralInequality → Cyclic.LocalBridge → Cyclic.Global Cyclic.Shape.Local
+Cyclic.localBridge : Cyclic.LocalBridge
+'OAI.NumberTheory.Beal.Spectral.inequality' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OAI.NumberTheory.Beal.Cyclic.localBridge' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OAI.NumberTheory.Beal.Cyclic.global_of_spectral' depends on axioms: [propext, Classical.choice, Quot.sound]
+'sharedCyclicGlobal' depends on axioms: [propext, Classical.choice, Quot.sound]

@@ -1,0 +1,1212 @@
+import OMAStatements.S_oeis_a373867
+import Mathlib
+import OAI.NumberTheory.Beal.Cyclic.Bridge
+import OAI.NumberTheory.Beal.Cyclic.LocalEstimate
+import OAI.NumberTheory.Beal.Cyclic.Score
+import OAI.NumberTheory.Beal.Cyclic.Shape
+import OAI.NumberTheory.Beal.Cyclic.PrimeSum
+import OAI.NumberTheory.Beal.Jets.Peel
+import OAI.NumberTheory.Beal.SpectralBound.Inequality
+/- Diagnostic build of the client code with bundled OAI module imports. -/
+section File0
+namespace Leyland.Verify
+def sift : List ℕ → Bool
+  | [] => true
+  | p::l => decide p.Prime && decide (¬ p ∣ l.prod) && sift l
+lemma sift_sound (l : List ℕ) (h : sift l = true) : Squarefree l.prod := by
+  induction l with
+  | nil => simp
+  | cons p l ih =>
+    simp only [sift,Bool.and_eq_true,decide_eq_true_eq] at h
+    have hp : Irreducible p := h.1.1.prime.irreducible
+    rw [List.prod_cons,squarefree_mul_iff]
+    exact ⟨hp.isRelPrime_iff_not_dvd.mpr h.1.2,hp.squarefree,ih h.2⟩
+def wheel : ℕ := 31964081287196888554640742530273949712805599189441373009521636182430667982828077742788853029807931798207106885718293402541861369758591699412090677759187666930105491469725350718941073722934985042092154205321144030
+lemma wheel_sq : Squarefree wheel := by
+  let l : List ℕ := [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97, 101, 103, 107, 109, 113, 127, 131, 137, 139, 149, 151, 157, 163, 167, 173, 179, 181, 191, 193, 197, 199, 211, 223, 227, 229, 233, 239, 241, 251, 257, 263, 269, 271, 277, 281, 283, 293, 307, 311, 313, 317, 331, 337, 347, 349, 353, 359, 367, 373, 379, 383, 389, 397, 401, 409, 419, 421, 431, 433, 439, 443, 449, 457, 461, 463, 467, 479, 487, 491, 499, 503, 509]
+  rw [show wheel = l.prod by decide +kernel]
+  exact sift_sound _ (by decide +kernel)
+lemma wheel_bound {b n r : ℕ} (hb : 1 < b) (hr : 2 ≤ r) (hn : n = b^r)
+    (hg : Nat.gcd n wheel = 1) : r ≤ n.log2 / 9 := by
+  have hc : ∀ i : Fin 512, 1 < i.val → Nat.gcd i.val wheel ≠ 1 := by decide +kernel
+  have hmin : 2^9 ≤ b := by
+    by_contra! h
+    apply hc ⟨b,h⟩ hb
+    apply Nat.eq_one_of_dvd_one
+    rw [← hg]
+    exact Nat.dvd_gcd ((Nat.gcd_dvd_left _ _).trans
+      (show b ∣ n by rw [hn]; exact dvd_pow_self b (by omega))) (Nat.gcd_dvd_right _ _)
+  have hp : 0 < n := by rw [hn]; exact pow_pos (by omega) _
+  rw [Nat.le_div_iff_mul_le (by norm_num),Nat.le_log2 hp.ne',mul_comm,pow_mul,hn]
+  exact Nat.pow_le_pow_left hmin _
+lemma exact_order {q b e r : ℕ} (hq : 0 < q) (hf : Squarefree q) (hr : 0 < r)
+    (hd : q^e ∣ b^r) (hn : ¬ q^(e+1) ∣ b^r) : r ∣ e := by
+  let k := e/r
+  have hle : k*r ≤ e := Nat.div_mul_le_self _ _
+  by_cases he : k*r = e
+  · exact ⟨k,by rw [mul_comm]; exact he.symm⟩
+  have hd' : (q^k)^r ∣ b^r := by
+    rw [← pow_mul]; exact (Nat.pow_dvd_pow _ hle).trans hd
+  obtain ⟨a,ha⟩ := (UniqueFactorizationMonoid.pow_dvd_pow_iff_dvd hr.ne').mp hd'
+  have h₁ : q^(k*r)*q ∣ q^(k*r)*a^r := by
+    rw [← pow_succ]
+    have := (Nat.pow_dvd_pow q (show k*r+1 ≤ e by omega)).trans hd
+    rwa [ha,mul_pow,← pow_mul] at this
+  have ht : q ∣ a := (hf.dvd_pow_iff_dvd hr.ne').mp
+    (Nat.dvd_of_mul_dvd_mul_left (pow_pos hq _) h₁)
+  have h₂ : q^(k+1) ∣ b := by rw [ha,pow_succ]; exact Nat.mul_dvd_mul_left _ ht
+  have h₃ : q^((k+1)*r) ∣ b^r := by rw [pow_mul]; exact pow_dvd_pow_of_dvd h₂ _
+  have hu : e < k*r+r := Nat.lt_div_mul_add hr
+  exact (hn ((Nat.pow_dvd_pow q (by rw [add_mul,one_mul]; omega)).trans h₃)).elim
+def orderGuess (n : ℕ) : ℕ → ℕ → ℕ
+  | 0,_ => 0
+  | i+1,q =>
+    if n%q = 0 then
+      let e := 2 * orderGuess n i (q*q)
+      if n%(q^(e+1)) = 0 then e+1 else e
+    else 0
+def binary (n k : ℕ) : ℕ → ℕ → ℕ
+  | 0,z => z
+  | i+1,z =>
+    let t := z+2^i
+    binary n k i (if t^k < n then t else z)
+def newton (n k : ℕ) : ℕ → ℕ → ℕ
+  | 0,z => z
+  | i+1,z =>
+    let t := ((k-1)*z+n/z^(k-1))/k
+    if z ≤ t then z else newton n k i t
+def bracket (n k : ℕ) : Bool :=
+  let h := n.log2/k+1
+  let z := if h ≤ 25 then binary n k h 0 else newton n k (k+16) (2^h)
+  decide (z^k < n) && decide (n < (z+1)^k)
+lemma bracket_sound {n k b : ℕ} (he : bracket n k = true) : n ≠ b^k := by
+  unfold bracket at he
+  dsimp only at he
+  have h := Bool.and_eq_true_iff.mp he
+  have h₁ := of_decide_eq_true h.1
+  have h₂ := of_decide_eq_true h.2
+  intro hn
+  rw [hn] at h₁ h₂
+  have claim (z : ℕ) (hlo : z^k < b^k) (hhi : b^k < (z+1)^k) : False := by
+    rcases le_or_gt b z with h|h
+    · exact hlo.not_ge (Nat.pow_le_pow_left h _)
+    · exact hhi.not_ge (Nat.pow_le_pow_left h _)
+  exact claim _ h₁ h₂
+def sweep (n e : ℕ) : ℕ → Bool
+  | 0 => true
+  | 1 => true
+  | i+2 => (decide (e%(i+2) ≠ 0) || bracket n (i+2)) && sweep n e (i+1)
+lemma sweep_sound {n e r b : ℕ} (hr : 2 ≤ r) (he : r ∣ e)
+    {k : ℕ} (hk : r ≤ k) (h : sweep n e k = true) : n ≠ b^r := by
+  induction k with
+  | zero => omega
+  | succ k ih =>
+    cases k with
+    | zero => omega
+    | succ k =>
+      rw [sweep] at h
+      have hh := Bool.and_eq_true_iff.mp h
+      rcases hk.eq_or_lt with hkr|hkr
+      · subst r
+        exact bracket_sound (by simpa [Nat.mod_eq_zero_of_dvd he] using hh.1)
+      · exact ih (by omega) hh.2
+def rejects (n : ℕ) : Bool :=
+  let q := Nat.gcd n wheel
+  if q = 1 then sweep n 0 (n.log2/9) else
+    let e := orderGuess n 13 q
+    decide (0 < e) && decide (q^e ∣ n) && decide (¬ q^(e+1) ∣ n) && sweep n e e
+theorem rejects_sound {n b r : ℕ} (hn : 1 < n) (hr : 2 ≤ r) (h : rejects n = true) :
+    n ≠ b^r := by
+  intro hp
+  have hb : 1 < b := by
+    by_contra! h'
+    have := Nat.pow_le_pow_left h' r
+    rw [one_pow,← hp] at this
+    omega
+  let q := Nat.gcd n wheel
+  have hq : 0 < q := Nat.gcd_pos_of_pos_left _ (by omega : 0 < n)
+  by_cases he : q = 1
+  · rw [rejects,if_pos he] at h
+    exact sweep_sound hr (dvd_zero _) (wheel_bound hb hr hp he) h hp
+  · let e := orderGuess n 13 q
+    have hc : (0 < e ∧ q^e ∣ n) ∧ ¬q^(e+1) ∣ n ∧ sweep n e e = true := by
+      simp only [rejects, show Nat.gcd n wheel ≠ 1 from he, if_false, Bool.and_eq_true,
+        decide_eq_true_eq] at h
+      exact ⟨h.1.1,h.1.2,h.2⟩
+    have hf : Squarefree q := Squarefree.squarefree_of_dvd (Nat.gcd_dvd_right _ _) wheel_sq
+    have hd := exact_order hq hf (show 0 < r by omega)
+      (show q^e ∣ b^r by rw [← hp]; exact hc.1.2)
+      (show ¬ q^(e+1) ∣ b^r by rw [← hp]; exact hc.2.1)
+    exact sweep_sound hr hd (Nat.le_of_dvd hc.1.1 hd) hc.2.2 hp
+end Leyland.Verify
+end File0
+
+section File1
+namespace Leyland.Verify
+def upto (P : ℕ → Bool) : ℕ → Bool
+  | 0 => true
+  | k+1 => P (k+1) && upto P k
+lemma upto_get {P : ℕ → Bool} {i k : ℕ} (h : upto P k = true)
+    (hi : 0 < i) (hk : i ≤ k) : P i = true := by
+  induction k with
+  | zero => omega
+  | succ k ih =>
+    rw [upto,Bool.and_eq_true] at h
+    rcases hk.eq_or_lt with he|he
+    · exact he.symm ▸ h.1
+    · exact ih h.2 (by omega)
+def cut (y : ℕ) : ℕ :=
+  if y ≤ 160 then y else
+  if y < 200 then 36 else
+  if y < 240 then 19 else
+  if y < 300 then 12 else
+  if y < 380 then 7 else
+  if y < 480 then 5 else
+  if y < 635 then 3 else
+  if y < 1040 then 2 else 1
+def pair (x y : ℕ) : Bool :=
+  if x ≤ 1 then true else
+  if x = 2 ∧ (y = 4 ∨ y = 6) then true else
+  if (x^y+y^x) > 2^271*(x*y)^38*(Nat.gcd (x^y) (y^x)) then true else
+  rejects ((x^y+y^x))
+def block (d y : ℕ) : Bool :=
+  let v := y/d
+  upto (fun u => if Nat.gcd u v = 1 then pair (u*d) y else true)
+    (min (cut y) (v-1))
+def row (y : ℕ) : Bool :=
+  (decide (y ≤ 160) || decide (2^271*(y*y)^38 < (cut y+1)^y)) &&
+  upto (fun k => if y%k = 0 then block k y && block (y/k) y else true) 33
+def band (a len : ℕ) : Bool := upto (fun i => row (a+i)) len
+end Leyland.Verify
+end File1
+
+section File2
+noncomputable section
+namespace Leyland
+open Real OAI.NumberTheory.Beal OAI.NumberTheory.Beal.Cyclic
+open OAI.NumberTheory.Beal.Cyclic.Shape
+structure Data (A D C B : ℕ) : Prop where
+  ap : 0 < A
+  dp : 0 < D
+  bp : 0 < B
+  add : A + D = C
+  cop : A.Coprime D
+  le : D ≤ A
+  heavy : ∀ p : ℕ, p.Prime → p ∣ A → 2 ≤ A.factorization p ∧ p ∣ B
+  heavy' : ∀ p : ℕ, p.Prime → p ∣ D → 2 ≤ D.factorization p ∧ p ∣ B
+  simple : ∀ p : ℕ, p.Prime → C.factorization p = 1 → p ∣ B
+variable {A D C B : ℕ}
+lemma Data.cp (h : Data A D C B) : 0 < C := h.add ▸ Nat.add_pos_left h.ap _
+lemma score_hex : (18:ℝ)/25 ≤ score 2 (hex.weightLog true) 1 1 := by
+  have h : (0.9646 : ℝ) ≤ exp (-(log (4/3) / 4)/2) := by
+    by_contra! hn
+    have hlt := pow_lt_pow_left₀ hn (exp_pos _).le (by decide : (8:ℕ) ≠ 0)
+    rw [← Real.exp_nat_mul,
+      show (↑(8:ℕ):ℝ) * (-(log (4/3) / 4)/2) = -log (4/3) by norm_num; ring,
+      exp_neg, exp_log (by norm_num : (0:ℝ) < 4/3)] at hlt
+    norm_num at hlt
+  have hq : (1.414:ℝ) ≤ √2 := Real.le_sqrt_of_sq_le (by norm_num)
+  have h' := mul_le_mul h hq (by norm_num) (exp_pos _).le
+  norm_num [score, weightLog]
+  linarith only [h']
+abbrev val (p : Nat.Primes) (N : ℕ) : ℝ := N.factorization p.val
+abbrev w (p : Nat.Primes) : ℝ := if p.val = 2 then 1 else 0
+abbrev w3 (p : Nat.Primes) : ℝ := if p.val = 3 then 1 else 0
+def gain (A B : ℕ) (p : Nat.Primes) : ℝ := 9/25 * val p A - val p B - w p - w3 p
+variable {p : Nat.Primes} {U V X Y : PadicAlgCl p.val}
+lemma val_exact {N : ℕ} (hn : 0 < N) (p : Nat.Primes) :
+    JExact (N : PadicAlgCl p.val) (val p N) (val p N - 1) := by
+  rw [val, Nat.factorization_def _ p.property]
+  exact JExact.natCast hn.ne'
+lemma val_pos {N : ℕ} (hn : 0 < N) (hd : p.val ∣ N) : 1 ≤ val p N := by
+  exact_mod_cast p.property.factorization_pos_of_dvd hn.ne' hd
+lemma val_zero {N : ℕ} (hd : ¬p.val ∣ N) : val p N = 0 := by
+  rw [val, Nat.factorization_eq_zero_of_not_dvd hd, Nat.cast_zero]
+lemma w_bd (p : Nat.Primes) : 0 ≤ w p ∧ w p ≤ 1 := by
+  unfold w; split <;> norm_num
+lemma w3_bd (p : Nat.Primes) : 0 ≤ w3 p ∧ w3 p ≤ 1 := by
+  unfold w3; split <;> norm_num
+lemma two_at (p : Nat.Primes) : VExact p.val (↑(2:ℕ) : PadicAlgCl p.val) (w p) :=
+  VExact.prime Nat.prime_two
+lemma sq_jet {N : ℕ} (hn : 0 < N) (hU : U^2 = N) :
+    JExact U (val p N/2) (val p N/2 - 1 - w p) := by
+  have h := val_exact hn p
+  rw [← hU] at h
+  simpa only [Nat.cast_ofNat] using h.of_pow (two_at p)
+lemma sq_unit {N : ℕ} (hn : 0 < N) (hU : U^2 = N) (ha : ¬p.val ∣ N) :
+    JExact U 0 (0 - w p) := by
+  have h := val_exact hn p
+  rw [val_zero ha] at h
+  have h' : JExact (N : PadicAlgCl p.val) 0 (0 - 0) := by
+    rw [sub_zero]
+    exact (JBound.natCast N).exact h.val
+  rw [← hU] at h'
+  simpa using h'.of_pow (two_at p)
+lemma sq_int {N : ℕ} (hn : 0 < N) (hU : U^2 = N) {b : ℝ}
+    (hb : 0 ≤ b) (hs : N.factorization p.val = 1 → 1 ≤ b) :
+    JBound U 0 (0 - (w p + b)) := by
+  by_cases hd : p.val ∣ N
+  · have hv := val_pos hn hd
+    apply (sq_jet hn hU).bound.mono (by linarith)
+    by_cases h : N.factorization p.val = 1
+    · linarith [hs h]
+    · have h' : 2 ≤ val p N := by
+        have ht := p.property.factorization_pos_of_dvd hn.ne' hd
+        exact_mod_cast (show 2 ≤ N.factorization p.val by omega)
+      linarith
+  · exact (sq_unit hn hU hd).bound.mono le_rfl (by linarith)
+lemma units (h : VExact p.val (X*Y) 0)
+    (hx : VBound p.val X 0) (hy : VBound p.val Y 0) :
+    VExact p.val X 0 ∧ VExact p.val Y 0 := by
+  simp [VExact,VBound] at *
+  exact ⟨hx.antisymm (h ▸ mul_le_of_le_one_right (norm_nonneg _) hy),
+    hy.antisymm (h ▸ mul_le_of_le_one_left (norm_nonneg _) hx)⟩
+lemma unit_split {c : ℝ} (hD : VExact p.val ((U+V)*(U-V)) 0)
+    (hu : JBound U 0 (0-c)) (hv : JBound V 0 (0-c)) :
+    JExact (U+V) 0 (0-c) ∧ JExact (U-V) 0 (0-c) := by
+  have h₁ := hu.add hv
+  have h₂ := hu.sub hv
+  obtain ⟨a,b⟩ := units hD h₁.val h₂.val
+  exact ⟨h₁.exact a,h₂.exact b⟩
+lemma inactive_jet {m t g : ℝ} (h : JExact X m (m-t)) (ht : 0 ≤ t)
+    (hg : g ≤ -w3 p/2 - t) : Local hex p 2 X g := by
+  apply Local.inactive h ht
+  change g ≤ min (-(w3 p / 2)) (w3 p / 2 - w3 p - t + |m| / 3)
+  exact le_min (by linarith) (by linarith [abs_nonneg m])
+lemma active_jet {g a : ℝ} (h : JBound (X-1) (a/2) (a/2-1))
+    (hu : JExact X 0 (0-w p)) (ha : 2 ≤ a) (hi : a < 5 → a ≤ 4)
+    (hg : g ≤ 9/25 * a - 1 - w p - w3 p) : Local hex p 2 X g := by
+  by_cases hs : a/2 < 1 + 3/2*w3 p
+  · have h3 : w3 p = 1 := by
+      by_cases h3 : p.val = 3
+      · simp [w3,h3]
+      · have := show w3 p = 0 by simp [w3,h3]
+        linarith
+    exact inactive_jet hu (w_bd p).1 (by linarith [hi (by linarith)])
+  · push Not at hs
+    apply Local.scaled (s:=hex) true (a/2-1-3/2*w3 p) 1 (18/25) h
+    · change w3 p / 2 < a/2 - w3 p
+      linarith
+    · linarith
+    · norm_num
+    · norm_num
+    · change _ ≤ a/2 - w3 p + w3 p/2 - 2*(w3 p/2)
+      linarith
+    · change _ ≤ a/2 - w3 p + w3 p/2 - 2*(w3 p/2) - 1
+      linarith
+    · exact score_hex
+    · change g ≤ 2*(w3 p/2)+_
+      linarith [(w_bd p).1,(w3_bd p).1]
+end Leyland
+end
+end File2
+
+section File3
+noncomputable section
+namespace Leyland
+open Real OAI.NumberTheory.Beal OAI.NumberTheory.Beal.Cyclic
+open OAI.NumberTheory.Beal.Cyclic.Shape
+variable {p : Nat.Primes} {U V : PadicAlgCl p.val} {A D C B : ℕ}
+def Good (p : Nat.Primes) (U V : PadicAlgCl p.val) (g : ℝ) : Prop :=
+  Local hex p 2 ((U+V)/(U-V)) g ∧
+    0 ≤ hex.padMin (U+V) (U-V) ∧ hex.padMin (U+V) (U-V) ≤ w p
+lemma split_good {α β g : ℝ}
+    (h₁ : JExact (U+V) α (α-1)) (h₂ : JExact (U-V) β (β-1))
+    (hα : 0 ≤ α) (hβ : 0 ≤ β) (hw : min α β ≤ w p)
+    (hg : g ≤ -w3 p/2 - 1) : Good p U V g := by
+  refine ⟨inactive_jet (h₁.div_loss h₂) (by norm_num) hg, ?_⟩
+  rw [padMin, h₁.padVal, h₂.padVal, show (hex.n : ℝ) = 3 by norm_num [n]]
+  constructor
+  · exact mul_nonneg (by norm_num) (le_min hα hβ)
+  · linarith [(w_bd p).1]
+lemma pair_at_D (h : Data A D C B) (hU : U^2 = C) (hV : V^2 = A)
+    (hd : p.val ∣ D) : Good p U V (gain A B p) := by
+  have ha : ¬p.val ∣ A := fun ha =>
+    p.property.not_dvd_one (h.cop.gcd_eq_one ▸ Nat.dvd_gcd ha hd)
+  have hD : JExact (U^2-V^2) (val p D) (val p D-1) := by
+    rw [hU,hV,← h.add,Nat.cast_add,add_sub_cancel_left]
+    exact val_exact h.dp p
+  have hv := (sq_unit h.ap hV ha).mono (show (0:ℝ)-1 ≤ 0-w p by linarith [(w_bd p).2])
+  obtain ⟨hm,hb⟩ := h.heavy' p p.property hd
+  have hm' : 2 ≤ val p D := by exact_mod_cast hm
+  have w' := w_bd p
+  have hi : VExact p.val (2 : PadicAlgCl p.val) (w p) := VExact.two
+  have hg : gain A B p ≤ -w3 p/2-1 := by
+    rw [gain,val_zero ha]
+    linarith [val_pos h.bp hb,(w3_bd p).1]
+  rcases hD.peel_sq hv hi (by linarith) (by linarith) with ⟨f,g⟩|⟨f,g⟩
+  · exact split_good g f w'.1 (by linarith) (min_le_left ..) hg
+  · exact split_good f g (by linarith) w'.1 (min_le_right ..) hg
+lemma near_one (hY : JExact (U-V) 0 (0-w p)) (ha : 0 < A) (hV : V^2 = A) :
+    JBound ((U+V)/(U-V) - 1) (val p A/2) (val p A/2-1) := by
+  have ht : VExact p.val (2 : PadicAlgCl p.val) (w p) := VExact.two
+  have hm := ((JExact.two_of ht).bound.mul (sq_jet ha hV).bound).div hY
+  rw [show (U+V)/(U-V) - 1 = (2*V)/(U-V) by field_simp [hY.val.ne]; ring]
+  refine hm.mono (by linarith [(w_bd p).1]) ?_
+  apply le_min
+  · linarith
+  · rw [le_neg_add_iff_add_le]
+    apply le_min <;> linarith [(w_bd p).1]
+lemma unit_good {c g : ℝ} (h₁ : JExact (U+V) 0 (0-c)) (h₂ : JExact (U-V) 0 (0-c))
+    (hl : Local hex p 2 ((U+V)/(U-V)) g) : Good p U V g := by
+  refine ⟨hl,?_⟩
+  rw [padMin,h₁.padVal,h₂.padVal,min_self,mul_zero]
+  exact ⟨le_rfl,(w_bd p).1⟩
+lemma pair_at_A (h : Data A D C B) (hU : U^2 = C) (hV : V^2 = A)
+    (hD : VExact p.val ((U+V)*(U-V)) 0)
+    (ha : p.val ∣ A) : Good p U V (gain A B p) := by
+  have hc : ¬p.val ∣ C := by
+    intro hc
+    have hd := (Nat.dvd_add_right ha).mp (show p.val ∣ A+D from h.add ▸ hc)
+    exact p.property.not_dvd_one (h.cop.gcd_eq_one ▸ Nat.dvd_gcd ha hd)
+  obtain ⟨hm,hb⟩ := h.heavy p p.property ha
+  have ht : 2 ≤ val p A := by exact_mod_cast hm
+  have hu := (sq_unit h.cp hU hc).bound
+  have hv : JBound V 0 (0-w p) :=
+    (sq_jet h.ap hV).bound.mono (by linarith) (by linarith)
+  obtain ⟨h₁,h₂⟩ := unit_split hD hu hv
+  have hq := h₁.div_loss h₂
+  rw [sub_zero] at hq
+  apply unit_good h₁ h₂
+  apply active_jet (near_one h₂ h.ap hV) hq ht
+  · intro hlt
+    have hi : A.factorization p.val < 5 := by exact_mod_cast hlt
+    exact_mod_cast (show A.factorization p.val ≤ 4 by omega)
+  · unfold gain
+    linarith [val_pos h.bp hb]
+lemma pair_at_prime (h : Data A D C B) (hU : U^2 = C) (hV : V^2 = A) :
+    Good p U V (gain A B p) := by
+  by_cases hd : p.val ∣ D
+  · exact pair_at_D h hU hV hd
+  have hD : VExact p.val ((U+V)*(U-V)) 0 := by
+    rw [← sq_sub_sq,hU,hV,← h.add,Nat.cast_add,add_sub_cancel_left]
+    have he := (val_exact h.dp p).val
+    rw [val_zero hd] at he
+    exact he
+  by_cases ha : p.val ∣ A
+  · exact pair_at_A h hU hV hD ha
+  have hb : 0 ≤ val p B := Nat.cast_nonneg _
+  have hc := sq_int h.cp hU hb (fun he => val_pos h.bp (h.simple p p.property he))
+  have hv := (sq_unit h.ap hV ha).bound.mono le_rfl (show 0-(w p + val p B) ≤ 0-w p by linarith)
+  obtain ⟨h₁,h₂⟩ := unit_split hD hc hv
+  apply unit_good h₁ h₂
+  apply inactive_jet (h₁.div_loss h₂) (by linarith [(w_bd p).1])
+  rw [gain,val_zero ha]
+  linarith [(w3_bd p).1]
+end Leyland
+end
+end File3
+
+section File4
+noncomputable section
+namespace Leyland
+open Real OAI.NumberTheory.Beal OAI.NumberTheory.Beal.Cyclic
+open OAI.NumberTheory.Beal.Cyclic.Shape
+variable {A D C B : ℕ}
+lemma envelope (h : Data A D C B) {U V : Qbar} (hU : U^2 = C) (hV : V^2 = A)
+    (ω : Qbar) :
+    ∃ R : Finset Qbar, R.card = 2 ∧ (U+V)/(U-V) ∈ R ∧ inverseStable ω R ∧
+      (∀ t ∈ R, t ≠ 0 ∧ t ≠ 1 ∧ t ≠ -1) := by
+  classical
+  let t := (U+V)/(U-V)
+  have hu : U ≠ 0 := by
+    intro eq
+    rw [eq,zero_pow (by decide)] at hU
+    exact h.cp.ne' (by exact_mod_cast hU.symm)
+  have hv : V ≠ 0 := by
+    intro eq
+    rw [eq,zero_pow (by decide)] at hV
+    exact h.ap.ne' (by exact_mod_cast hV.symm)
+  have hp : (U+V)*(U-V) ≠ 0 := by
+    rw [← sq_sub_sq,hU,hV,← h.add,Nat.cast_add,add_sub_cancel_left]
+    exact_mod_cast h.dp.ne'
+  obtain ⟨hx,hy⟩ := mul_ne_zero_iff.mp hp
+  have hne : t ≠ t⁻¹ := by
+    unfold t
+    rw [Ne,inv_div,div_eq_div_iff hy hx]
+    intro he
+    apply mul_ne_zero hu hv
+    linear_combination he/4
+  refine ⟨{t,t⁻¹},Finset.card_pair hne,by simp [t], ?_, ?_⟩
+  · intro z hz σ
+    have fixroots {x : Qbar} {m : ℕ} (e : x^2 = m) : σ x = x ∨ σ x = -x := by
+      rw [← sq_eq_sq_iff_eq_or_eq_neg,← map_pow,e,map_natCast]
+    have e : σ t = t ∨ σ t = t⁻¹ := by
+      unfold t
+      rw [map_div₀,map_add,map_sub,inv_div]
+      rcases fixroots hU with e|e <;> rcases fixroots hV with f|f <;> rw [e,f]
+      · exact Or.inl rfl
+      · right; rw [sub_neg_eq_add,← sub_eq_add_neg]
+      · right; rw [show -U+V = -(U-V) by ring,show -U-V = -(U+V) by ring,
+          neg_div_neg_eq]
+      · left; rw [show -U + -V = -(U+V) by ring,show -U - -V = -(U-V) by ring,
+          neg_div_neg_eq]
+    simp only [Finset.mem_insert, Finset.mem_singleton] at hz ⊢
+    rcases hz with rfl|rfl <;> rcases e with e|e <;> simp [map_inv₀,e]
+  · intro z hz
+    have nz : z ≠ 0 := by
+      have nt : t ≠ 0 := div_ne_zero hx hy
+      simp only [Finset.mem_insert,Finset.mem_singleton] at hz
+      rcases hz with rfl|rfl
+      · exact nt
+      · exact inv_ne_zero nt
+    have e : z ≠ z⁻¹ := by
+      simp only [Finset.mem_insert,Finset.mem_singleton] at hz
+      rcases hz with rfl|rfl
+      · exact hne
+      · simpa using hne.symm
+    exact ⟨nz,fun a => e (by rw [a,inv_one]),fun a => e (by rw [a,inv_neg,inv_one])⟩
+lemma arch (h : Data A D C B) {U V : ℂ} (hU : U^2 = C) (hV : V^2 = A) :
+    log (‖U+V‖ ^ ((2:ℝ)/hex.n) + ‖U-V‖ ^ ((2:ℝ)/hex.n)) ≤
+      (1/3)*log C + 2*log 2 := by
+  have hu : ‖U‖^2 = (C:ℝ) := by rw [← norm_pow,hU]; simp
+  have hv : ‖V‖^2 = (A:ℝ) := by rw [← norm_pow,hV]; simp
+  have hc : 0 < (C:ℝ) := by exact_mod_cast h.cp
+  have ha : (A:ℝ) ≤ C := by exact_mod_cast (h.add ▸ Nat.le_add_right A D)
+  have hp : (U+V)*(U-V) ≠ 0 := by
+    rw [← sq_sub_sq,hU,hV,← h.add,Nat.cast_add,add_sub_cancel_left]
+    exact_mod_cast h.dp.ne'
+  obtain ⟨hx,hy⟩ := mul_ne_zero_iff.mp hp
+  have e (W : ℂ) (hw : ‖W‖ ≤ ‖U‖ + ‖V‖) :
+      ‖W‖^((2:ℝ)/hex.n) ≤ (4*C:ℝ)^((1:ℝ)/3) := by
+    rw [show (2:ℝ)/hex.n = (↑(2:ℕ):ℝ) * (1/3) by norm_num [n],
+      Real.rpow_natCast_mul (norm_nonneg _)]
+    apply Real.rpow_le_rpow (by positivity) _ (by norm_num)
+    calc
+      ‖W‖^2 ≤ (‖U‖ + ‖V‖)^2 := pow_le_pow_left₀ (norm_nonneg _) hw _
+      _ ≤ 4*C := by nlinarith [sq_nonneg (‖U‖-‖V‖)]
+  refine (Real.log_le_log (add_pos (Real.rpow_pos_of_pos (norm_pos_iff.mpr hx) _)
+    (Real.rpow_pos_of_pos (norm_pos_iff.mpr hy) _))
+    (add_le_add (e _ (norm_add_le _ _)) (e _ (norm_sub_le _ _)))).trans ?_
+  rw [← two_mul,log_mul (by norm_num) (by positivity), log_rpow (by positivity),
+    log_mul (by norm_num) hc.ne',show (4:ℝ)=2^2 by norm_num,log_pow]
+  push_cast
+  linarith only [log_two_gt_d9]
+lemma prime_gain (A B : ℕ) :
+    HasPrimeSum (gain A B) (9/25*log A - log B - log 2 - log 3) :=
+  ((((HasPrimeSum.factorization A).const_mul (9/25)).sub
+    (HasPrimeSum.factorization B)).sub HasPrimeSum.two).sub HasPrimeSum.three
+lemma logarithmic (gl : Global Shape.Local) (h : Data A D C B)
+    (hbig : 30 ≤ log C) :
+    9/25*log A - log B - log 2 - log 3 ≤
+      (1/3)*log C + 2*log 2 + log 3/2 + max 0 (log 3 + 6*log 2 - 4.83) := by
+  obtain ⟨U,hU⟩ := IsAlgClosed.exists_pow_nat_eq (C:Qbar) (show 0 < 2 by decide)
+  obtain ⟨V,hV⟩ := IsAlgClosed.exists_pow_nat_eq (A:Qbar) (show 0 < 2 by decide)
+  obtain ⟨ω,hω⟩ := hex.exists_root Qbar
+  obtain ⟨R,nR,mem,stab,avoid⟩ := envelope h hU hV ω
+  have hg := prime_gain A B
+  have hw : HasPrimeSum w (log 2) := HasPrimeSum.two
+  have b := gl hex ω R (fun _ : Unit => U+V) (fun _ => U-V) 2
+    (1/3 * log C + 2*log 2) (gain A B) w hω stab avoid (fun _ => mem)
+    (by norm_num) hg.fin hw.fin
+  have bound := b (by
+      intro i σ
+      rw [map_add,map_sub]
+      exact arch h (by rw [← map_pow,hU,map_natCast]) (by rw [← map_pow,hV,map_natCast]))
+    (by
+      intro p σ
+      have good : Good p (σ U) (σ V) (gain A B p) :=
+        pair_at_prime h (by rw [← map_pow,hU,map_natCast]) (by rw [← map_pow,hV,map_natCast])
+      refine ⟨fun _ => gain A B p, ?_, ?_⟩
+      · intro i
+        rw [map_add,map_sub]
+        exact ⟨good.1,good.2.2⟩
+      · simpa [map_add,map_sub] using good.2.1)
+    (by rw [hw.eq]; linarith only [hbig,log_two_gt_d9])
+  rw [hg.eq,nR] at bound
+  norm_num [delta,e,n,budget] at bound
+  rw [Real.log_sqrt (by norm_num : (0:ℝ) ≤ 3)] at bound
+  rw [show log 3 + (2 * log 2 + 2 * (2 * log 2) - 483 / 100) =
+      log 3 + 6 * log 2 - 4.83 by ring] at bound
+  linarith only [bound]
+theorem height (gl : Global Shape.Local) (h : Data A D C B) :
+    2/75 * log C ≤ log B + 5 := by
+  by_cases hbig : 30 ≤ log C
+  · have hL := logarithmic gl h hbig
+    have hC : log C ≤ log 2 + log A := by
+      have ha : 0 < (A:ℝ) := by exact_mod_cast h.ap
+      rw [← log_mul (by norm_num) ha.ne']
+      apply Real.log_le_log (by exact_mod_cast h.cp)
+      exact_mod_cast (show C ≤ 2*A by have := h.le; have := h.add; omega)
+    have hM : max 0 (log 3 + 6*log 2 - 4.83) ≤ 0.47 := by
+      apply max_le <;> linarith only [log_two_lt_d9,log_three_lt_d9]
+    linarith only [hL,hC,hM,log_two_lt_d9,log_three_lt_d9]
+  · linarith only [hbig,Real.log_natCast_nonneg B]
+end Leyland
+end
+end File4
+
+section File5
+namespace Leyland
+open Real OAI.NumberTheory.Beal.Cyclic
+variable {A D C B x y z r g : ℕ}
+lemma power_support (_hx : 1 < x) (_hy : 1 < y) (hp : Nat.Prime B)
+    (hg : g ∣ x^y) (hd : B ∣ g) : B ∣ x :=
+  hp.dvd_of_dvd_pow (hd.trans hg)
+lemma val_power (_hx : 0 < x) (hg : 0 < g) (ha : 0 < A) (he : A*g = x^y) (p : ℕ) :
+    A.factorization p + g.factorization p = y * x.factorization p := by
+  have h := congrArg (fun n : ℕ => n.factorization p) he
+  simpa only [Nat.factorization_mul ha.ne' hg.ne',Nat.factorization_pow,
+    Finsupp.add_apply,Finsupp.smul_apply,smul_eq_mul] using h
+lemma high (hx : 1 < x) (hy : 1 < y) (hg : 0 < g) (ha : 0 < A) (hd : 0 < D)
+    (hA : A*g = x^y) (hD : D*g = y^x) (hc : A.Coprime D) :
+    ∀ p : ℕ, p.Prime → p ∣ A → 2 ≤ A.factorization p ∧ p ∣ x*y := by
+  intro p hp h
+  have hpx : p ∣ x := hp.dvd_of_dvd_pow (show p ∣ x^y by
+    rw [← hA]; exact dvd_mul_of_dvd_left h _)
+  have hpd : ¬p ∣ D := fun hd' => hp.not_dvd_one (hc.gcd_eq_one ▸ Nat.dvd_gcd h hd')
+  refine ⟨?_,dvd_mul_of_dvd_left hpx _⟩
+  have he := val_power (by omega) hg ha hA p
+  have hf := val_power (by omega) hg hd hD p
+  rw [Nat.factorization_eq_zero_of_not_dvd hpd,zero_add] at hf
+  rw [hf] at he
+  by_cases hpy : p ∣ y
+  · have h₁ := dvd_mul_of_dvd_left hpx (y.factorization p)
+    have h₂ := dvd_mul_of_dvd_left hpy (x.factorization p)
+    rw [← he] at h₂
+    exact hp.two_le.trans (Nat.le_of_dvd (hp.factorization_pos_of_dvd ha.ne' h)
+      ((Nat.dvd_add_left h₁).mp h₂))
+  · rw [Nat.factorization_eq_zero_of_not_dvd hpy,mul_zero,add_zero] at he
+    rw [he]
+    exact (show 2 ≤ y by omega).trans (Nat.le_mul_of_pos_right _
+      (hp.factorization_pos_of_dvd (by omega) hpx))
+lemma simple_support (hx : 1 < x) (hy : 1 < y) (hr : 2 ≤ r)
+    (hg : 0 < g) (hc : 0 < C) (hd : g ∣ x^y) (hs : C*g = z^r) :
+    ∀ p : ℕ, p.Prime → C.factorization p = 1 → p ∣ x*y := by
+  intro p hp hp1
+  by_contra h
+  have hng : ¬p ∣ g := fun hpg =>
+    h (dvd_mul_of_dvd_left (power_support hx hy hp hd hpg) _)
+  have hz : 0 < z := by
+    by_contra! h0
+    rw [show z=0 by omega,zero_pow (by omega)] at hs
+    exact (Nat.mul_pos hc hg).ne' hs
+  have he := val_power hz hg hc hs p
+  rw [hp1,Nat.factorization_eq_zero_of_not_dvd hng,add_zero] at he
+  rcases Nat.eq_zero_or_pos (z.factorization p) with h0|hpos
+  · simp [h0] at he
+  · have := Nat.le_mul_of_pos_right r hpos
+    omega
+def content (x y : ℕ) := Nat.gcd (x^y) (y^x)
+def total (x y : ℕ) := x^y + y^x
+def normalized (x y : ℕ) := total x y / content x y
+lemma pos_g (hx : 1 < x) (y : ℕ) : 0 < content x y :=
+  Nat.gcd_pos_of_pos_left _ (pow_pos (by omega) _)
+lemma normalized_mul (x y : ℕ) : normalized x y * content x y = total x y :=
+  Nat.div_mul_cancel (Nat.dvd_add (Nat.gcd_dvd_left _ _) (Nat.gcd_dvd_right _ _))
+lemma pos_C (hx : 1 < x) (y : ℕ) : 0 < normalized x y := by
+  have h : 0 < normalized x y * content x y := by
+    rw [normalized_mul,total]
+    have hx' : 0 < x := by omega
+    positivity
+  exact Nat.pos_of_mul_pos_right h
+lemma as_data (hx : 1 < x) (hy : 1 < y) (hr : 2 ≤ r) (hs : total x y = z^r) :
+    ∃ A D, Data A D (normalized x y) (x*y) := by
+  let g := content x y
+  let A := x^y / g
+  let D := y^x / g
+  have hg : 0 < g := pos_g hx y
+  have hx' : 0 < x := by omega
+  have hy' : 0 < y := by omega
+  have hd : g ∣ x^y := Nat.gcd_dvd_left _ _
+  have he : g ∣ y^x := Nat.gcd_dvd_right _ _
+  have hA : A*g = x^y := Nat.div_mul_cancel hd
+  have hD : D*g = y^x := Nat.div_mul_cancel he
+  have ha : 0 < A := Nat.div_pos (Nat.le_of_dvd (pow_pos hx' _) hd) hg
+  have hb : 0 < D := Nat.div_pos (Nat.le_of_dvd (pow_pos hy' _) he) hg
+  have cop : A.Coprime D := Nat.coprime_div_gcd_div_gcd hg
+  have add : A + D = normalized x y := (Nat.add_div_of_dvd_right hd).symm
+  have simple := simple_support hx hy hr hg (pos_C hx y) hd ((normalized_mul x y).trans hs)
+  have left := high hx hy hg ha hb hA hD cop
+  have right := high hy hx hg hb ha hD hA cop.symm
+  rw [mul_comm y x] at right
+  rcases le_total D A with le|le
+  · exact ⟨A,D,ha,hb,Nat.mul_pos hx' hy',add,cop,le,left,right,simple⟩
+  · exact ⟨D,A,hb,ha,Nat.mul_pos hx' hy',(add_comm _ _).trans add,cop.symm,le,
+      right,left,simple⟩
+lemma height_nat (gl : Global Shape.Local) (hx : 1 < x) (hy : 1 < y)
+    (hr : 2 ≤ r) (hs : total x y = z^r) :
+    normalized x y ≤ 2^271 * (x*y)^38 := by
+  obtain ⟨A,D,h⟩ := as_data hx hy hr hs
+  have ht := height gl h
+  have hB : 0 < ((x*y:ℕ):ℝ) := by exact_mod_cast h.bp
+  have hC : 0 < (normalized x y:ℝ) := by exact_mod_cast h.cp
+  have hl : (normalized x y:ℝ) ≤ 2^271 * ((x*y:ℕ):ℝ)^38 := by
+    apply (Real.log_le_log_iff hC (by positivity)).mp
+    rw [log_mul (by positivity) (by positivity),log_pow,log_pow]
+    norm_num only [Nat.cast_ofNat]
+    linarith only [ht,Real.log_natCast_nonneg (x*y),log_two_gt_d9]
+  exact_mod_cast hl
+end Leyland
+end File5
+
+section File6
+namespace Leyland
+open Real OAI.NumberTheory.Beal.Cyclic
+variable {x y : ℕ}
+lemma reduced_le (hx : 1 < x) (hxy : x < y) : (x / Nat.gcd x y)^y ≤ normalized x y := by
+  have hx' : 0 < x := by omega
+  have hy' : 0 < y := by omega
+  have hd : 0 < Nat.gcd x y := Nat.gcd_pos_of_pos_left _ hx'
+  have hg : content x y ∣ (Nat.gcd x y)^y := by
+    rw [← Nat.factorization_le_iff_dvd (pos_g hx y).ne' (pow_pos hd _).ne',
+      content,Nat.factorization_gcd (pow_pos hx' _).ne' (pow_pos hy' _).ne',
+      Nat.factorization_pow, Nat.factorization_pow, Nat.factorization_pow,
+      Nat.factorization_gcd hx'.ne' hy'.ne']
+    intro p
+    simp only [Finsupp.inf_apply,Finsupp.smul_apply,smul_eq_mul]
+    change min (y*x.factorization p) (x*y.factorization p) ≤
+      y * min (x.factorization p) (y.factorization p)
+    rcases le_total (x.factorization p) (y.factorization p) with h|h
+    · rw [min_eq_left h]; exact min_le_left ..
+    · rw [min_eq_right h]
+      exact (min_le_right ..).trans (Nat.mul_le_mul_right _ hxy.le)
+  apply Nat.le_of_mul_le_mul_right _ (pos_g hx y)
+  rw [normalized_mul]
+  calc
+    _ ≤ (x/Nat.gcd x y)^y * (Nat.gcd x y)^y :=
+        Nat.mul_le_mul_left _ (Nat.le_of_dvd (pow_pos hd _) hg)
+    _ = x^y := by rw [← mul_pow,Nat.div_mul_cancel (Nat.gcd_dvd_left _ _)]
+    _ ≤ _ := Nat.le_add_right ..
+lemma growth (hx : 8 ≤ x) {k : ℕ} (hk : 2 ≤ k) : (k*x)*2^k ≤ x^k := by
+  induction k, hk using Nat.le_induction with
+  | base =>
+    norm_num [pow_two]
+    nlinarith
+  | succ k hk ih =>
+    rw [pow_succ,pow_succ]
+    calc
+      _ ≤ k*x*2^k*x := by
+        have h : (k+1)*2 ≤ k*x := by nlinarith
+        convert Nat.mul_le_mul_right (x*2^k) h using 1 <;> ring
+      _ ≤ _ := Nat.mul_le_mul_right _ ih
+lemma exponential_lower (hx : 1 < x) (hxy : x < y) :
+    2^y ≤ normalized x y * y^7 := by
+  have hx' : 0 < x := by omega
+  have hy' : 0 < y := by omega
+  have hbase : (x/Nat.gcd x y)^y ≤ normalized x y := reduced_le hx hxy
+  by_cases hdiv : x ∣ y
+  · have hg : content x y ≤ y^x :=
+      Nat.le_of_dvd (pow_pos hy' _) (Nat.gcd_dvd_right _ _)
+    have hl : x^y ≤ normalized x y * y^x := by
+      calc
+        _ ≤ total x y := Nat.le_add_right ..
+        _ = normalized x y * content x y := (normalized_mul _ _).symm
+        _ ≤ _ := Nat.mul_le_mul_left _ hg
+    rcases le_or_gt x 7 with h|h
+    · exact (Nat.pow_le_pow_left hx _).trans (hl.trans
+        (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right hy' h)))
+    obtain ⟨k,hk⟩ := hdiv
+    have hk' : 2 ≤ k := by
+      by_contra! hh
+      have := Nat.mul_le_mul_left x (show k ≤ 1 by omega)
+      omega
+    have h₁ : 2^y*y^x ≤ x^y := by
+      rw [hk, mul_comm x k,pow_mul,pow_mul x k,← mul_pow,mul_comm]
+      exact Nat.pow_le_pow_left (growth h hk') _
+    exact (Nat.le_of_mul_le_mul_right (h₁.trans hl) (pow_pos hy' _)).trans
+      (Nat.le_mul_of_pos_right _ (pow_pos hy' _))
+  · have hd := Nat.gcd_dvd_left x y
+    have hh : Nat.gcd x y < x :=
+      lt_of_le_of_ne (Nat.le_of_dvd hx' hd) (fun he => hdiv (he ▸ Nat.gcd_dvd_right x y))
+    have hu : 2 ≤ x / Nat.gcd x y := by
+      by_contra! he
+      have h := Nat.mul_le_mul_right (Nat.gcd x y) (show x / Nat.gcd x y ≤ 1 by omega)
+      rw [Nat.div_mul_cancel hd, one_mul] at h
+      omega
+    exact ((Nat.pow_le_pow_left hu _).trans hbase).trans
+      (Nat.le_mul_of_pos_right _ (pow_pos hy' _))
+lemma linear_log (hy : 0 < y) :
+    log y ≤ 10 * log 2 + (y:ℝ)/1024 - 1 := by
+  have hy' : 0 < (y:ℝ) := by exact_mod_cast hy
+  have h := Real.log_le_sub_one_of_pos (show (0:ℝ) < y/1024 by positivity)
+  rw [Real.log_div hy'.ne' (by norm_num), show (1024:ℝ)=2^10 by norm_num,Real.log_pow] at h
+  norm_num at h
+  linarith
+lemma bound_y (hx : 1 < x) (hxy : x < y)
+    (hc : normalized x y ≤ 2^271 * (x*y)^38) : y < 1152 := by
+  have hy : 0 < y := by omega
+  have hlow : 2^y ≤ 2^271*y^83 := by
+    calc
+      _ ≤ normalized x y * y^7 := exponential_lower hx hxy
+      _ ≤ 2^271 * (y*y)^38 * y^7 := Nat.mul_le_mul_right _
+        (hc.trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (Nat.mul_le_mul_right y hxy.le) _)))
+      _ = _ := by ring
+  have hy' : 0 < (y:ℝ) := by exact_mod_cast hy
+  have hr : (2:ℝ)^y ≤ 2^271*(y:ℝ)^83 := by exact_mod_cast hlow
+  have hl := Real.log_le_log (by positivity) hr
+  rw [Real.log_pow,Real.log_mul (by positivity) (by positivity),Real.log_pow,
+    Real.log_pow] at hl
+  norm_num only [Nat.cast_ofNat] at hl
+  by_contra! hy0
+  have hy1 : 1152 ≤ (y:ℝ) := by exact_mod_cast hy0
+  linarith only [hl,hy1,linear_log hy,log_two_lt_d9,
+    mul_le_mul_of_nonneg_left log_two_gt_d9.le hy'.le]
+end Leyland
+end File6
+
+section File7
+namespace Leyland.Verify
+open OAI.NumberTheory.Beal OAI.NumberTheory.Beal.Cyclic
+variable {x y b r u v d k : ℕ}
+lemma band_get {a len : ℕ} (h : band a len = true) (hy : a < y) (hyl : y ≤ a + len) :
+    row y = true := by
+  have he : row (a+(y-a)) = true := upto_get (P:=fun i => row (a+i)) (k:=len) h (by omega : 0 < y-a) (by omega)
+  rwa [Nat.add_sub_of_le hy.le] at he
+lemma block_get (h : block d y = true) (hu : 0 < u) (hd : u < y/d)
+    (hf : u ≤ cut y) (hc : Nat.gcd u (y/d) = 1) : pair (u*d) y = true := by
+  have hit := upto_get h hu (le_min hf (show u ≤ y/d-1 by omega))
+  simpa only [hc,if_true] using hit
+lemma row_block (h : row y = true) (hy : y < 1152) (hyp : 0 < y) (hd : 0 < d) (hdy : d ∣ y) :
+    block d y = true := by
+  have hu := (Bool.and_eq_true_iff.mp h).2
+  by_cases hb : d ≤ 33
+  · have hit := upto_get hu hd hb
+    rw [if_pos (Nat.mod_eq_zero_of_dvd hdy)] at hit
+    exact (Bool.and_eq_true_iff.mp hit).1
+  · let v := y/d
+    have he : v*d = y := Nat.div_mul_cancel hdy
+    have hv : 0 < v := Nat.div_pos (Nat.le_of_dvd hyp hdy) hd
+    have hvb : v ≤ 33 := by
+      by_contra! h
+      have := Nat.mul_le_mul (show 34 ≤ v by omega) (show 34 ≤ d by omega)
+      omega
+    have hvy : v ∣ y := ⟨d,he.symm⟩
+    have hit := upto_get hu hv hvb
+    rw [if_pos (Nat.mod_eq_zero_of_dvd hvy)] at hit
+    have eq : y/v = d := by
+      conv => lhs; arg 1; rw [← he]
+      exact Nat.mul_div_cancel_left _ hv
+    rw [eq] at hit
+    exact (Bool.and_eq_true_iff.mp hit).2
+lemma pair_get (h : row y = true) (hx : 1 < x) (hxy : x < y) (hy : y < 1152)
+    (hc : normalized x y ≤ 2^271 * (x*y)^38) : pair x y = true := by
+  let d := Nat.gcd x y
+  let u := x/d
+  let v := y/d
+  have hd : 0 < d := Nat.gcd_pos_of_pos_left _ (by omega)
+  have hdx : d ∣ x := Nat.gcd_dvd_left _ _
+  have hdy : d ∣ y := Nat.gcd_dvd_right _ _
+  have hu : 0 < u := Nat.div_pos (Nat.le_of_dvd (by omega) hdx) hd
+  have hv : u < v := (Nat.div_lt_div_right hd.ne' hdx hdy).mpr hxy
+  have hcut : u ≤ cut y := by
+    by_cases he : y ≤ 160
+    · rw [cut,if_pos he]
+      exact (Nat.div_le_self _ _).trans hxy.le
+    have hc' := (Bool.and_eq_true_iff.mp h).1
+    simp only [he,decide_false,Bool.false_or,decide_eq_true_eq] at hc'
+    by_contra! hlt
+    have h₀ : u^y ≤ 2^271*(y*y)^38 :=
+      (reduced_le hx hxy).trans (hc.trans
+        (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (Nat.mul_le_mul_right _ hxy.le) _)))
+    exact hc'.not_ge ((Nat.pow_le_pow_left hlt _).trans h₀)
+  have hit := block_get (row_block h hy (by omega) hd hdy) hu hv hcut
+    (Nat.coprime_div_gcd_div_gcd hd).gcd_eq_one
+  exact (show u*d = x from Nat.div_mul_cancel hdx) ▸ hit
+lemma solve (gl : Global Shape.Local)
+    (all : ∀ y : ℕ, 0 < y → y < 1152 → row y = true)
+    (hx : 1 < x) (hxy : x < y)
+    (hr : 2 ≤ r) (hs : total x y = b^r) :
+    (x = 2 ∧ y = 4) ∨ (x = 2 ∧ y = 6) := by
+  have hc := height_nat gl hx (hx.trans hxy) hr hs
+  have hy := bound_y hx hxy hc
+  have h := pair_get (all y (by omega) hy) hx hxy hy hc
+  have hn : total x y ≤ 2^271*(x*y)^38*content x y := by
+    rw [← normalized_mul]
+    exact Nat.mul_le_mul_right _ hc
+  unfold total content at hn
+  by_cases hcase : x = 2 ∧ (y = 4 ∨ y = 6)
+  · omega
+  have hit : rejects (total x y) = true := by
+    simpa only [total,pair,if_neg (not_le.mpr hx),if_neg hcase,if_neg (not_lt.mpr hn)] using h
+  have ht : 1 < total x y :=
+    (Nat.one_lt_pow (by omega : y ≠ 0) hx).trans_le (Nat.le_add_right ..)
+  exact (rejects_sound ht hr hit hs).elim
+end Leyland.Verify
+end File7
+
+section File8
+namespace Leyland.Verify
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through35 : band 0 35 = true := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through50 : band 35 15 = true := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through62 : band 50 12 = true := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through72 : band 62 10 = true := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through81 : band 72 9 = true := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through89 : band 81 8 = true := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through96 : band 89 7 = true := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through102 : band 96 6 = true := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through108 : band 102 6 = true := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through114 : band 108 6 = true := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through120 : band 114 6 = true := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through126 : band 120 6 = true := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through132 : band 126 6 = true := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through138 : band 132 6 = true := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through144 : band 138 6 = true := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through150 : band 144 6 = true := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through156 : band 150 6 = true := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through162 : band 156 6 = true := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through170 : band 162 8 = true := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through180 : band 170 10 = true := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through192 : band 180 12 = true := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through208 : band 192 16 = true := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through230 : band 208 22 = true := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through255 : band 230 25 = true := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through290 : band 255 35 = true := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through330 : band 290 40 = true := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through370 : band 330 40 = true := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through410 : band 370 40 = true := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through460 : band 410 50 = true := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through510 : band 460 50 = true := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through560 : band 510 50 = true := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through610 : band 560 50 = true := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through660 : band 610 50 = true := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through710 : band 660 50 = true := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through760 : band 710 50 = true := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through810 : band 760 50 = true := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through860 : band 810 50 = true := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through910 : band 860 50 = true := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through960 : band 910 50 = true := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through1010 : band 960 50 = true := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through1060 : band 1010 50 = true := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through1110 : band 1060 50 = true := by decide +kernel
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+theorem through1151 : band 1110 41 = true := by decide +kernel
+end Leyland.Verify
+end File8
+
+section File9
+namespace Leyland.Verify
+set_option maxHeartbeats 800000 in
+lemma rows35 {y : ℕ} (h : 0 < y) (hy : y ≤ 35) : row y = true := by
+  exact band_get through35 (by omega) hy
+set_option maxHeartbeats 800000 in
+lemma rows50 {y : ℕ} (h : 0 < y) (hy : y ≤ 50) : row y = true := by
+  by_cases he : y ≤ 35
+  · exact rows35 h he
+  exact band_get through50 (by omega) hy
+set_option maxHeartbeats 800000 in
+lemma rows62 {y : ℕ} (h : 0 < y) (hy : y ≤ 62) : row y = true := by
+  by_cases he : y ≤ 50
+  · exact rows50 h he
+  exact band_get through62 (by omega) hy
+set_option maxHeartbeats 800000 in
+lemma rows72 {y : ℕ} (h : 0 < y) (hy : y ≤ 72) : row y = true := by
+  by_cases he : y ≤ 62
+  · exact rows62 h he
+  exact band_get through72 (by omega) hy
+set_option maxHeartbeats 800000 in
+lemma rows81 {y : ℕ} (h : 0 < y) (hy : y ≤ 81) : row y = true := by
+  by_cases he : y ≤ 72
+  · exact rows72 h he
+  exact band_get through81 (by omega) hy
+set_option maxHeartbeats 800000 in
+lemma rows89 {y : ℕ} (h : 0 < y) (hy : y ≤ 89) : row y = true := by
+  by_cases he : y ≤ 81
+  · exact rows81 h he
+  exact band_get through89 (by omega) hy
+set_option maxHeartbeats 800000 in
+lemma rows96 {y : ℕ} (h : 0 < y) (hy : y ≤ 96) : row y = true := by
+  by_cases he : y ≤ 89
+  · exact rows89 h he
+  exact band_get through96 (by omega) hy
+set_option maxHeartbeats 800000 in
+lemma rows102 {y : ℕ} (h : 0 < y) (hy : y ≤ 102) : row y = true := by
+  by_cases he : y ≤ 96
+  · exact rows96 h he
+  exact band_get through102 (by omega) hy
+set_option maxHeartbeats 800000 in
+lemma rows108 {y : ℕ} (h : 0 < y) (hy : y ≤ 108) : row y = true := by
+  by_cases he : y ≤ 102
+  · exact rows102 h he
+  exact band_get through108 (by omega) hy
+set_option maxHeartbeats 800000 in
+lemma rows114 {y : ℕ} (h : 0 < y) (hy : y ≤ 114) : row y = true := by
+  by_cases he : y ≤ 108
+  · exact rows108 h he
+  exact band_get through114 (by omega) hy
+set_option maxHeartbeats 800000 in
+lemma rows120 {y : ℕ} (h : 0 < y) (hy : y ≤ 120) : row y = true := by
+  by_cases he : y ≤ 114
+  · exact rows114 h he
+  exact band_get through120 (by omega) hy
+set_option maxHeartbeats 800000 in
+lemma rows126 {y : ℕ} (h : 0 < y) (hy : y ≤ 126) : row y = true := by
+  by_cases he : y ≤ 120
+  · exact rows120 h he
+  exact band_get through126 (by omega) hy
+set_option maxHeartbeats 800000 in
+lemma rows132 {y : ℕ} (h : 0 < y) (hy : y ≤ 132) : row y = true := by
+  by_cases he : y ≤ 126
+  · exact rows126 h he
+  exact band_get through132 (by omega) hy
+set_option maxHeartbeats 800000 in
+lemma rows138 {y : ℕ} (h : 0 < y) (hy : y ≤ 138) : row y = true := by
+  by_cases he : y ≤ 132
+  · exact rows132 h he
+  exact band_get through138 (by omega) hy
+set_option maxHeartbeats 800000 in
+lemma rows144 {y : ℕ} (h : 0 < y) (hy : y ≤ 144) : row y = true := by
+  by_cases he : y ≤ 138
+  · exact rows138 h he
+  exact band_get through144 (by omega) hy
+set_option maxHeartbeats 800000 in
+lemma rows150 {y : ℕ} (h : 0 < y) (hy : y ≤ 150) : row y = true := by
+  by_cases he : y ≤ 144
+  · exact rows144 h he
+  exact band_get through150 (by omega) hy
+set_option maxHeartbeats 800000 in
+lemma rows156 {y : ℕ} (h : 0 < y) (hy : y ≤ 156) : row y = true := by
+  by_cases he : y ≤ 150
+  · exact rows150 h he
+  exact band_get through156 (by omega) hy
+set_option maxHeartbeats 800000 in
+lemma rows162 {y : ℕ} (h : 0 < y) (hy : y ≤ 162) : row y = true := by
+  by_cases he : y ≤ 156
+  · exact rows156 h he
+  exact band_get through162 (by omega) hy
+set_option maxHeartbeats 800000 in
+lemma rows170 {y : ℕ} (h : 0 < y) (hy : y ≤ 170) : row y = true := by
+  by_cases he : y ≤ 162
+  · exact rows162 h he
+  exact band_get through170 (by omega) hy
+set_option maxHeartbeats 800000 in
+lemma rows180 {y : ℕ} (h : 0 < y) (hy : y ≤ 180) : row y = true := by
+  by_cases he : y ≤ 170
+  · exact rows170 h he
+  exact band_get through180 (by omega) hy
+set_option maxHeartbeats 800000 in
+lemma rows192 {y : ℕ} (h : 0 < y) (hy : y ≤ 192) : row y = true := by
+  by_cases he : y ≤ 180
+  · exact rows180 h he
+  exact band_get through192 (by omega) hy
+set_option maxHeartbeats 800000 in
+lemma rows208 {y : ℕ} (h : 0 < y) (hy : y ≤ 208) : row y = true := by
+  by_cases he : y ≤ 192
+  · exact rows192 h he
+  exact band_get through208 (by omega) hy
+set_option maxHeartbeats 800000 in
+lemma rows230 {y : ℕ} (h : 0 < y) (hy : y ≤ 230) : row y = true := by
+  by_cases he : y ≤ 208
+  · exact rows208 h he
+  exact band_get through230 (by omega) hy
+set_option maxHeartbeats 800000 in
+lemma rows255 {y : ℕ} (h : 0 < y) (hy : y ≤ 255) : row y = true := by
+  by_cases he : y ≤ 230
+  · exact rows230 h he
+  exact band_get through255 (by omega) hy
+set_option maxHeartbeats 800000 in
+lemma rows290 {y : ℕ} (h : 0 < y) (hy : y ≤ 290) : row y = true := by
+  by_cases he : y ≤ 255
+  · exact rows255 h he
+  exact band_get through290 (by omega) hy
+set_option maxHeartbeats 800000 in
+lemma rows330 {y : ℕ} (h : 0 < y) (hy : y ≤ 330) : row y = true := by
+  by_cases he : y ≤ 290
+  · exact rows290 h he
+  exact band_get through330 (by omega) hy
+set_option maxHeartbeats 800000 in
+lemma rows370 {y : ℕ} (h : 0 < y) (hy : y ≤ 370) : row y = true := by
+  by_cases he : y ≤ 330
+  · exact rows330 h he
+  exact band_get through370 (by omega) hy
+set_option maxHeartbeats 800000 in
+lemma rows410 {y : ℕ} (h : 0 < y) (hy : y ≤ 410) : row y = true := by
+  by_cases he : y ≤ 370
+  · exact rows370 h he
+  exact band_get through410 (by omega) hy
+set_option maxHeartbeats 800000 in
+lemma rows460 {y : ℕ} (h : 0 < y) (hy : y ≤ 460) : row y = true := by
+  by_cases he : y ≤ 410
+  · exact rows410 h he
+  exact band_get through460 (by omega) hy
+set_option maxHeartbeats 800000 in
+lemma rows510 {y : ℕ} (h : 0 < y) (hy : y ≤ 510) : row y = true := by
+  by_cases he : y ≤ 460
+  · exact rows460 h he
+  exact band_get through510 (by omega) hy
+set_option maxHeartbeats 800000 in
+lemma rows560 {y : ℕ} (h : 0 < y) (hy : y ≤ 560) : row y = true := by
+  by_cases he : y ≤ 510
+  · exact rows510 h he
+  exact band_get through560 (by omega) hy
+set_option maxHeartbeats 800000 in
+lemma rows610 {y : ℕ} (h : 0 < y) (hy : y ≤ 610) : row y = true := by
+  by_cases he : y ≤ 560
+  · exact rows560 h he
+  exact band_get through610 (by omega) hy
+set_option maxHeartbeats 800000 in
+lemma rows660 {y : ℕ} (h : 0 < y) (hy : y ≤ 660) : row y = true := by
+  by_cases he : y ≤ 610
+  · exact rows610 h he
+  exact band_get through660 (by omega) hy
+set_option maxHeartbeats 800000 in
+lemma rows710 {y : ℕ} (h : 0 < y) (hy : y ≤ 710) : row y = true := by
+  by_cases he : y ≤ 660
+  · exact rows660 h he
+  exact band_get through710 (by omega) hy
+set_option maxHeartbeats 800000 in
+lemma rows760 {y : ℕ} (h : 0 < y) (hy : y ≤ 760) : row y = true := by
+  by_cases he : y ≤ 710
+  · exact rows710 h he
+  exact band_get through760 (by omega) hy
+set_option maxHeartbeats 800000 in
+lemma rows810 {y : ℕ} (h : 0 < y) (hy : y ≤ 810) : row y = true := by
+  by_cases he : y ≤ 760
+  · exact rows760 h he
+  exact band_get through810 (by omega) hy
+set_option maxHeartbeats 800000 in
+lemma rows860 {y : ℕ} (h : 0 < y) (hy : y ≤ 860) : row y = true := by
+  by_cases he : y ≤ 810
+  · exact rows810 h he
+  exact band_get through860 (by omega) hy
+set_option maxHeartbeats 800000 in
+lemma rows910 {y : ℕ} (h : 0 < y) (hy : y ≤ 910) : row y = true := by
+  by_cases he : y ≤ 860
+  · exact rows860 h he
+  exact band_get through910 (by omega) hy
+set_option maxHeartbeats 800000 in
+lemma rows960 {y : ℕ} (h : 0 < y) (hy : y ≤ 960) : row y = true := by
+  by_cases he : y ≤ 910
+  · exact rows910 h he
+  exact band_get through960 (by omega) hy
+set_option maxHeartbeats 800000 in
+lemma rows1010 {y : ℕ} (h : 0 < y) (hy : y ≤ 1010) : row y = true := by
+  by_cases he : y ≤ 960
+  · exact rows960 h he
+  exact band_get through1010 (by omega) hy
+set_option maxHeartbeats 800000 in
+lemma rows1060 {y : ℕ} (h : 0 < y) (hy : y ≤ 1060) : row y = true := by
+  by_cases he : y ≤ 1010
+  · exact rows1010 h he
+  exact band_get through1060 (by omega) hy
+set_option maxHeartbeats 800000 in
+lemma rows1110 {y : ℕ} (h : 0 < y) (hy : y ≤ 1110) : row y = true := by
+  by_cases he : y ≤ 1060
+  · exact rows1060 h he
+  exact band_get through1110 (by omega) hy
+set_option maxHeartbeats 800000 in
+lemma rows1151 {y : ℕ} (h : 0 < y) (hy : y ≤ 1151) : row y = true := by
+  by_cases he : y ≤ 1110
+  · exact rows1110 h he
+  exact band_get through1151 (by omega) hy
+set_option maxHeartbeats 800000 in
+theorem all_rows (y : ℕ) (h : 0 < y) (hy : y < 1152) : row y = true :=
+  rows1151 h (by omega)
+end Leyland.Verify
+end File9
+
+section File10
+namespace SpectralTargetA373867
+def IsPerfectPower (m : ℕ) : Prop := 0 < m ∧ ∃ a b : ℕ, 2 ≤ b ∧ a ^ b = m
+open Leyland Leyland.Verify
+open OAI.NumberTheory.Beal OAI.NumberTheory.Beal.Cyclic
+theorem viaGlobal (g : Global Shape.Local) :
+    ∀ x y : ℕ, 1 < x → x < y → (IsPerfectPower (x ^ y + y ^ x) ↔ (x = 2 ∧ y = 4) ∨ (x = 2 ∧ y = 6)) := by
+  intro x y hx hxy
+  constructor
+  · rintro ⟨_,b,r,hr,hp⟩
+    exact solve g all_rows hx hxy hr hp.symm
+  · rintro (⟨rfl,rfl⟩|⟨rfl,rfl⟩)
+    · exact ⟨by decide, 2, 5, by decide, by decide⟩
+    · exact ⟨by decide, 10, 2, by decide, by decide⟩
+theorem viaSpectral (h : Spectral.SpectralInequality) :
+    ∀ x y : ℕ, 1 < x → x < y → (IsPerfectPower (x ^ y + y ^ x) ↔ (x = 2 ∧ y = 4) ∨ (x = 2 ∧ y = 6)) :=
+  viaGlobal (global_of_spectral h localBridge)
+end SpectralTargetA373867
+end File10
+
+section File11
+namespace SpectralTargetA373867
+theorem main :
+    ∀ x y : ℕ, 1 < x → x < y → (IsPerfectPower (x ^ y + y ^ x) ↔ (x = 2 ∧ y = 4) ∨ (x = 2 ∧ y = 6)) :=
+  viaSpectral OAI.NumberTheory.Beal.Spectral.inequality
+end SpectralTargetA373867
+end File11
+
+theorem OMA.solution : type_of% @OMA.S_oeis_a373867.main := SpectralTargetA373867.main
+#print axioms OMA.solution
