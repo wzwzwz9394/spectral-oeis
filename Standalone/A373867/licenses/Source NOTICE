@@ -1,0 +1,31 @@
+Spectral bounds for three OEIS problems
+Copyright 2026 wzwzwz9394
+https://github.com/wzwzwz9394/spectral-oeis
+
+The original proofs, verification tools and documentation contributed here
+are released under the Apache License, Version 2.0. Each project preserves
+the notices, authorship and licenses for its dependencies.
+
+The OAI sources come from OpenAI's mathematical formalizations, via
+Alex Berish's Brocard–Ramanujan project (Azerite Labs). See each
+OAI/LICENSE, the BerishNOTICE or Brocard NOTICE.txt in each directory
+and the individual READMEs for commit pins and details of adaptations.
+A068869 adapts Berish's weighted estimates and finite certificate.
+A247838 adapts the fiber arguments and earlier Left to Solve reductions.
+A373867 adapts cyclic estimates for a different ratio. The audit programs
+adapt Berish's Lean replay code. Original source headers are preserved.
+
+The formal targets in targets/ are unmodified text copies of Left to Solve
+statements under Apache-2.0. See OpenMathAgents-NOTICE.txt. The Lean
+projects repeat the relevant definitions and supply proofs of the targets.
+The A247838 reductions and earlier arguments are credited in
+A247838/A247838/Premise.lean and A247838/A247838/Cases.lean.
+https://github.com/lefttosolve2/open-math-agents/pull/13815
+https://github.com/lefttosolve2/open-math-agents/blob/e968926c1fa1ed38b3777caa08125004b086b9e6/statements/oeis-a247838.lean
+https://github.com/lefttosolve2/open-math-agents/blob/9af837fe45428584006e51719a24d6ce5fa8f8e9/statements/oeis-a373867.lean
+
+OEIS Foundation. Descriptive text and data from the following entries
+retain their CC BY-SA 4.0 terms (https://creativecommons.org/licenses/by-sa/4.0/).
+https://oeis.org/A068869
+https://oeis.org/A247838
+https://oeis.org/A373867

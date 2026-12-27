@@ -1,0 +1,43 @@
+{
+  "case": "A373867",
+  "phase": "statement",
+  "started": "2026-12-28T00:05:53.795+08:00",
+  "initial": {
+    "usedGiB": 35.163071,
+    "level": 1,
+    "availGiB": 15.76,
+    "swapouts": 22058674,
+    "leanCount": 0,
+    "leanRssGiB": 0
+  },
+  "signal": 1798387501.6241434,
+  "input": "OMAStatements/S_oeis_a373867.lean",
+  "sha256": "a3efd01d5593cbbb0fb7b02c80158a0f12edf4a6897388986efc12431a475f7e",
+  "args": [
+    "-M12000",
+    "-DautoImplicit=false",
+    "-DrelaxedAutoImplicit=false",
+    "-o",
+    "OMAStatements/S_oeis_a373867.olean",
+    "OMAStatements/S_oeis_a373867.lean"
+  ],
+  "portLeanSha256": "d9686dda9894c2cfa521c11e86ada60f5cf84c15748316b16ce47af4347db485",
+  "guardSha256": "26f268701c97a8d1baa87b8a2aa67c1ee659376f9d16c78091fa2e5cdf8a4cad",
+  "timeout": 1800,
+  "runnerSha256": "67a05b957e4bca5cf47361b03de6fdd792dd53dcf27b8bd4410d956330329690",
+  "ended": "2026-12-28T00:06:00.593+08:00",
+  "seconds": 6.797,
+  "monitorExit": 0,
+  "childExit": 0,
+  "reason": "",
+  "passed": true,
+  "peakGiB": 36.676453,
+  "minAvailGiB": 15.57,
+  "peakLeanRssGiB": 5.38,
+  "errors": 0,
+  "warnings": 1,
+  "output": "OMAStatements/S_oeis_a373867.olean",
+  "outputSha256": "9fbffaee99b15c73a08b6abf87589939ed296cce1173b7c779e588e04f1a946b",
+  "diagnosticsSha256": "226d04482437c7651629f08cd359890fc7d46fe74cd9dc6af325b36233b4ac26",
+  "traceSha256": "46cdd2e69d57e145bfff8089c20b7c7caf9644006d2b61acfe50241b73b985f6"
+}
