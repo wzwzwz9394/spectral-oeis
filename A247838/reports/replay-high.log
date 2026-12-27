@@ -1,0 +1,17 @@
+Confirmed 802 unmodified OAI modules and checked 832 project modules for disallowed constructs
+Official predicate and theorem type agree verbatim
+Official source SHA-256 d26f102a352b1bde4e13386a4217a3d010f6b47c3fbbba32745ab0761447bbfe
+2026-12-27T01:50:58 guarded replay [workspace]/lean-4.34.1-darwin_aarch64/bin/lean -j1 -M9600 --run [workspace]/Inspect.lean [workspace]/logs/replay-deps.tsv replay
+Axioms [Quot.sound, Classical.choice, propext]
+Visited 120830 declarations and 3894649 references, no unsafe or partial constants
+Dependency modules 781 OAI and 30 A247838
+Reachable OAI.NumberTheory.Beal.Spectral.inequality
+Reachable OMA.S_oeis_a247838.of_spectral_alone
+Reachable OMA.S_oeis_a247838.of_spectral_tiny
+Reachable OMA.S_oeis_a247838.tiny
+Reachable OMA.S_oeis_a247838.no_five_prime_power
+Reachable OMA.S_oeis_a247838.no_three_prime_power
+Replaying 120830 declarations into an empty kernel environment
+Kernel replay passed OMA.S_oeis_a247838.main
+
+2026-12-27T01:56:43 exactly the same declaration list, replay accepted

@@ -1,0 +1,9 @@
+Axioms [Quot.sound, Classical.choice, propext]
+Visited 120830 declarations and 3894649 references, no unsafe or partial constants
+Dependency modules 781 OAI and 30 A247838
+Reachable OAI.NumberTheory.Beal.Spectral.inequality
+Reachable OMA.S_oeis_a247838.of_spectral_alone
+Reachable OMA.S_oeis_a247838.of_spectral_tiny
+Reachable OMA.S_oeis_a247838.tiny
+Reachable OMA.S_oeis_a247838.no_five_prime_power
+Reachable OMA.S_oeis_a247838.no_three_prime_power

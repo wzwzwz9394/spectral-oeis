@@ -1,0 +1,13 @@
+Axioms [Quot.sound, Classical.choice, propext]
+Visited 118867 declarations and 3786292 references, no unsafe or partial constants
+Dependency modules 779 OAI and 12 A373867
+Reachable OAI.NumberTheory.Beal.Spectral.inequality
+Reachable OMA.S_oeis_a373867.viaSpectral
+Reachable Leyland.pair_at_prime
+Reachable Leyland.height_nat
+Reachable Leyland.Verify.all_rows
+Reachable Leyland.Verify.rejects_sound
+Reachable Leyland.Verify.through1151
+Replaying 118867 declarations into an empty kernel environment
+Verified the same type and proof term for OMA.S_oeis_a373867.main
+Kernel replay passed OMA.S_oeis_a373867.main

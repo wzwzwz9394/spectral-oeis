@@ -1,0 +1,11 @@
+Reachable declarations 119058 modules 3699
+Reachable project modules 794 bytes in complete sources of those modules 6359159
+OAI. modules 785 source bytes 5998135
+Brocard. modules 4 source bytes 28150
+Shift modules 4 source bytes 331810
+A068869 modules 1 source bytes 1064
+Trace digest d464ab3dda746b6760ca9e29deacab09a18a092304427468d26baaa68dd5a057
+Final statement
+OMA.S_oeis_a068869.main : ∀ (n : ℕ), 1 ≤ n → OMA.S_oeis_a068869.a n ≠ n ^ 2
+'ShiftFactorial.signed_comparison' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OMA.S_oeis_a068869.main' depends on axioms: [propext, Classical.choice, Quot.sound]

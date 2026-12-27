@@ -1,0 +1,10 @@
+Axioms [Quot.sound, Classical.choice, propext]
+Visited 119058 declarations, no unsafe or partial constants
+Dependency modules 785 OAI and 4 Brocard
+Reachable ShiftFactorial.split
+Reachable ShiftFactorial.shifted_pair
+Reachable ShiftFactorial.exclude_tail
+Reachable OAI.NumberTheory.Beal.Spectral.inequality
+Reachable Brocard.FiberCalc.signed_of_global
+Reachable ShiftFactorial.signed_comparison
+Reachable ShiftSieve.finite_no_square

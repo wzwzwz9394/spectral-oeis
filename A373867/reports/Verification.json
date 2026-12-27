@@ -1,0 +1,26 @@
+{
+  "compiler": "Lean (version 4.34.1, arm64-apple-darwin24.6.0, commit 5045d0056413266e57c625dcd7c365b10e377c52, Release)",
+  "mathlib": "d13f23b723b8a846827a245b89c10fc7d3f11612",
+  "OAI": "d8a83e95f2784780115951f4e26343f0de305676",
+  "statement_sha256": "a3efd01d5593cbbb0fb7b02c80158a0f12edf4a6897388986efc12431a475f7e",
+  "root": "OMA.S_oeis_a373867.main",
+  "proof_files": 811,
+  "proof_source_bytes": 6176494,
+  "OAI_files": 799,
+  "client_files": 12,
+  "client_warnings": 0,
+  "reachable_declarations": 118867,
+  "references": 3786292,
+  "reachable_modules": 3698,
+  "reachable_OAI_modules": 779,
+  "reachable_client_modules": 12,
+  "dependency_list_sha256": "2f6823144f3c26051c89366c58d97a5b678ab0a53d20bbde9063e8917e72e426",
+  "axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "unsafe_or_partial": false,
+  "kernel_replay": "passed",
+  "same_type_and_proof_term": true
+}

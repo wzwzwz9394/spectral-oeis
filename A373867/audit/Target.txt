@@ -1,0 +1,4 @@
+def IsPerfectPower (m : ℕ) : Prop := 0 < m ∧ ∃ a b : ℕ, 2 ≤ b ∧ a ^ b = m
+
+theorem main :
+    ∀ x y : ℕ, 1 < x → x < y → (IsPerfectPower (x ^ y + y ^ x) ↔ (x = 2 ∧ y = 4) ∨ (x = 2 ∧ y = 6))

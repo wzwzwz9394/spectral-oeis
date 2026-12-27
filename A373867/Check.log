@@ -1,0 +1,26 @@
+through 1024 {'pairs': 522753, 'paper': 80901, 'exact_power_tests': 383715, 'bound_C': 25687, 'bound_u': 113351}
+through 2048 {'pairs': 2094081, 'paper': 80901, 'exact_power_tests': 401317, 'bound_C': 74612, 'bound_u': 1618152}
+through 3072 {'pairs': 4713985, 'paper': 80901, 'exact_power_tests': 403979, 'bound_C': 91674, 'bound_u': 4218332}
+through 4096 {'pairs': 8382465, 'paper': 80901, 'exact_power_tests': 405180, 'bound_C': 103451, 'bound_u': 7873834}
+through 5120 {'pairs': 13099521, 'paper': 80901, 'exact_power_tests': 406084, 'bound_C': 114534, 'bound_u': 12578903}
+python 3.14.5 K 398 LIMIT 6144
+complete {'pairs': 18859011, 'paper': 80901, 'exact_power_tests': 406186, 'bound_C': 123243, 'bound_u': 18329582}
+hits (x, y, base, prime exponent) [(2, 4, 2, 5), (2, 6, 10, 2)]
+       64.16 real        62.69 user         0.59 sys
+            17334272  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                1762  page reclaims
+                  41  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   1  voluntary context switches
+              108982  involuntary context switches
+        551618572650  instructions retired
+        260896661282  cycles elapsed
+             9060760  peak memory footprint

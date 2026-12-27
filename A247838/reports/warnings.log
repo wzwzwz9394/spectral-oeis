@@ -1,0 +1,2 @@
+A247838/Advanced.lean:87:6: warning: `if_pos` has been deprecated: Use `ite_eq_left` instead
+A247838/Numeric.lean:77:76: warning: `if_false` has been deprecated: Use `ite_false` instead

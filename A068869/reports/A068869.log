@@ -1,0 +1,3 @@
+OMA.S_oeis_a068869.main : ∀ (n : ℕ), 1 ≤ n → OMA.S_oeis_a068869.a n ≠ n ^ 2
+'ShiftFactorial.signed_comparison' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OMA.S_oeis_a068869.main' depends on axioms: [propext, Classical.choice, Quot.sound]
